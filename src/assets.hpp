@@ -26,6 +26,12 @@ public:
     SDL_Texture* enemiesExtra = nullptr;
     SDL_Texture* powerupsExtra = nullptr;
     SDL_Texture* toysHazards = nullptr;
+    SDL_Texture* santaCute = nullptr;
+    SDL_Texture* enemiesMore = nullptr;
+    SDL_Texture* enemiesNightmare = nullptr;
+    SDL_Texture* trapsMore = nullptr;
+    SDL_Texture* tilesCitadel = nullptr;
+    SDL_Texture* bgCitadel = nullptr;
     SDL_Texture* snowballTex = nullptr;
     SDL_Texture* uiParchment = nullptr;
     SDL_Texture* parallaxSky = nullptr;

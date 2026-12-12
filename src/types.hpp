@@ -8,8 +8,8 @@
 constexpr int VIRTUAL_W = 480;
 constexpr int VIRTUAL_H = 272;
 constexpr int TILE_SIZE = 16;
-constexpr int NUM_LEVELS = 16;
-constexpr int NUM_ACHIEVEMENTS = 10;
+constexpr int NUM_LEVELS = 24;
+constexpr int NUM_ACHIEVEMENTS = 12;
 
 enum class GameState {
     TITLE,
@@ -36,7 +36,8 @@ enum class BiomeId {
     ROOFTOP,
     VILLAGE,
     ICE,
-    WORKSHOP
+    WORKSHOP,
+    CITADEL
 };
 
 enum TileKind : uint8_t {
@@ -49,7 +50,8 @@ enum TileKind : uint8_t {
     TILE_CONVEYOR_R = 6,
     TILE_CONVEYOR_L = 7,
     TILE_CRUMBLE = 8,
-    TILE_FIRE = 9
+    TILE_FIRE = 9,
+    TILE_POP_SPIKE = 10
 };
 
 enum TileVisual : uint8_t {
@@ -87,6 +89,17 @@ enum TileVisual : uint8_t {
     VIS_FACTORY_GIRDER_L,
     VIS_FACTORY_GIRDER_M,
     VIS_FACTORY_GIRDER_R,
+    VIS_CITADEL_TOP_L,
+    VIS_CITADEL_TOP_M,
+    VIS_CITADEL_TOP_R,
+    VIS_CITADEL_MID_L,
+    VIS_CITADEL_MID_M,
+    VIS_CITADEL_MID_R,
+    VIS_CITADEL_GIRDER_L,
+    VIS_CITADEL_GIRDER_M,
+    VIS_CITADEL_GIRDER_R,
+    VIS_CITADEL_PILLAR,
+    VIS_POP_SPIKE,
     VIS_SPIKE_ICE,
     VIS_SPRING_CANDY,
     VIS_FIRE_ANIM,
@@ -132,7 +145,18 @@ enum class EnemyKind : uint8_t {
     BOSS_MECH,
     BOSS_SKY_WYVERN,
     JACK_TOY,
-    BOMB_PRESENT
+    BOMB_PRESENT,
+    EMBER_WHEEL,
+    AMBUSH_IMP,
+    ELF_GUNNER,
+    FROST_WRAITH,
+    SPIN_SAW,
+    FLAME_JET,
+    FROST_ZOMBIE,
+    NAUGHTY_KID,
+    CRAZY_DOLL,
+    BOSS_OVERLORD,
+    SPOOKY_GHOST
 };
 
 enum class PickupKind : uint8_t {
@@ -377,7 +401,7 @@ struct LevelProgress {
 };
 
 struct SaveData {
-    int magic = 0x534E5433;
+    int magic = 0x534E5434;
     int musicVol = 80;
     int sfxVol = 96;
     int selectedSkin = 0;

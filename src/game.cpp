@@ -37,7 +37,7 @@ bool Game::init(SDL_Renderer* r) {
         joystick = SDL_JoystickOpen(0);
     }
 
-    saveData.magic = 0x534E5433;
+    saveData.magic = 0x534E5434;
     saveData.musicVol = 80;
     saveData.sfxVol = 96;
     saveData.selectedSkin = 0;
@@ -88,10 +88,37 @@ void Game::loadSave() {
     int magic = 0;
     if (std::fread(&magic, sizeof(int), 1, f) == 1) {
         std::rewind(f);
-        if (magic == 0x534E5433) {
+        if (magic == 0x534E5434) {
             SaveData loaded;
             if (std::fread(&loaded, sizeof(SaveData), 1, f) == 1) {
                 saveData = loaded;
+            }
+        } else if (magic == 0x534E5433) {
+            struct LegacySaveV3 {
+                int magic;
+                int musicVol;
+                int sfxVol;
+                int selectedSkin;
+                int endlessBestScore;
+                int endlessBestDist;
+                int totalChimneysLifetime;
+                uint32_t achievementsMask;
+                LevelProgress levels[16];
+            };
+            LegacySaveV3 old3{};
+            if (std::fread(&old3, sizeof(LegacySaveV3), 1, f) == 1) {
+                saveData.magic = 0x534E5434;
+                saveData.musicVol = old3.musicVol;
+                saveData.sfxVol = old3.sfxVol;
+                saveData.selectedSkin = old3.selectedSkin;
+                saveData.endlessBestScore = old3.endlessBestScore;
+                saveData.endlessBestDist = old3.endlessBestDist;
+                saveData.totalChimneysLifetime = old3.totalChimneysLifetime;
+                saveData.achievementsMask = old3.achievementsMask;
+                for (int i = 0; i < 16; ++i) {
+                    saveData.levels[i] = old3.levels[i];
+                }
+                if (saveData.levels[15].cleared) saveData.levels[16].unlocked = true;
             }
         } else if (magic == 0x534E5432) {
             struct LegacySaveV2 {
@@ -102,7 +129,7 @@ void Game::loadSave() {
             };
             LegacySaveV2 old2{};
             if (std::fread(&old2, sizeof(LegacySaveV2), 1, f) == 1) {
-                saveData.magic = 0x534E5433;
+                saveData.magic = 0x534E5434;
                 saveData.musicVol = old2.musicVol;
                 saveData.sfxVol = old2.sfxVol;
                 const int mapIdx[14] = {0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15};
@@ -111,6 +138,7 @@ void Game::loadSave() {
                 }
                 if (saveData.levels[8].unlocked) saveData.levels[7].unlocked = true;
                 if (saveData.levels[12].unlocked) saveData.levels[11].unlocked = true;
+                if (saveData.levels[15].cleared) saveData.levels[16].unlocked = true;
             }
         } else if (magic == 0x534E5431) {
             struct LegacySaveV1 {
@@ -121,7 +149,7 @@ void Game::loadSave() {
             };
             LegacySaveV1 oldSave{};
             if (std::fread(&oldSave, sizeof(LegacySaveV1), 1, f) == 1) {
-                saveData.magic = 0x534E5433;
+                saveData.magic = 0x534E5434;
                 saveData.musicVol = oldSave.musicVol;
                 saveData.sfxVol = oldSave.sfxVol;
                 const int mapIdx[10] = {0, 1, 2, 3, 4, 5, 8, 9, 12, 15};
@@ -140,6 +168,7 @@ void Game::loadSave() {
                     saveData.levels[13].unlocked = true;
                     saveData.levels[14].unlocked = true;
                 }
+                if (saveData.levels[15].cleared) saveData.levels[16].unlocked = true;
             }
         }
         saveData.levels[0].unlocked = true;
@@ -395,7 +424,43 @@ void Game::startEndlessSleigh() {
 }
 
 bool Game::isBossEnemy(EnemyKind k) const {
-    return k == EnemyKind::BOSS_BLIZZARD || k == EnemyKind::BOSS_MECH || k == EnemyKind::BOSS_SKY_WYVERN;
+    return k == EnemyKind::BOSS_BLIZZARD || k == EnemyKind::BOSS_MECH ||
+           k == EnemyKind::BOSS_SKY_WYVERN || k == EnemyKind::BOSS_OVERLORD;
+}
+
+bool Game::isBossStage(int id) const {
+    return id == 7 || id == 11 || id == 15 || id == 19 || id == 23;
+}
+
+bool Game::isPopSpikeActive() const {
+    return std::fmod(globalTimer, 3.0f) >= 1.85f;
+}
+
+int Game::getPopSpikeFrame() const {
+    float ph = std::fmod(globalTimer, 3.0f);
+    if (ph < 1.35f) return 0;
+    if (ph < 1.85f) return 1;
+    return (static_cast<int>(globalTimer * 10.0f) % 2 == 0) ? 2 : 3;
+}
+
+bool Game::isFlameJetActive(const EnemyObj& e) const {
+    if (e.timer > 0.0f) return false;
+    return std::fmod(globalTimer + e.animTime, 3.0f) >= 1.95f;
+}
+
+int Game::getFlameJetFrame(const EnemyObj& e) const {
+    if (e.timer > 0.0f) return 0;
+    float ph = std::fmod(globalTimer + e.animTime, 3.0f);
+    if (ph < 1.45f) return 0;
+    if (ph < 1.95f) return 1;
+    return 2 + (static_cast<int>(globalTimer * 14.0f) % 2);
+}
+
+float Game::getDifficultyScale() const {
+    if (level.mode == LevelMode::ENDLESS_SLEIGH) {
+        return 1.0f + std::min(0.55f, (endlessDistPx / 12.0f) * 0.00055f);
+    }
+    return 1.0f + std::min(0.52f, static_cast<float>(std::max(0, level.id)) * 0.023f);
 }
 
 int Game::getTotalStars() const {
@@ -461,6 +526,11 @@ void Game::triggerBellNova() {
             e.timer = 3.0f;
             score += 100;
             spawnSparkles(e.x + 8.0f, e.y + 8.0f, 8, SDL_Color{165, 240, 255, 255});
+        } else if (e.kind == EnemyKind::SPIN_SAW || e.kind == EnemyKind::FLAME_JET) {
+            e.timer = 3.0f;
+            e.hurtFlash = 0.4f;
+            score += 75;
+            spawnSparkles(e.x + 8.0f, e.y + 8.0f, 8, SDL_Color{255, 235, 130, 255});
         } else if (isBossEnemy(e.kind)) {
             e.hp = std::max(0, e.hp - 4);
             e.hurtFlash = 0.4f;
@@ -495,13 +565,28 @@ void Game::triggerBossDialogue(int levelIdx, bool victory) {
         } else {
             dialogueQueue.push_back({0, "SANTA CLAUS", "The Crystal Skies are clear again!", "Next stop: the North Pole Workshop!"});
         }
-    } else {
+    } else if (levelIdx == 15) {
         if (!victory) {
             dialogueQueue.push_back({3, "EMPEROR BLIZZARD", "YOU MADE IT THIS FAR, RED SUIT?!", "CHRISTMAS NIGHT ENDS RIGHT HERE IN MY WORKSHOP!"});
             dialogueQueue.push_back({0, "SANTA CLAUS", "The children are waiting for their gifts!", "Let's bring joy back to the North Pole!"});
         } else {
-            dialogueQueue.push_back({3, "EMPEROR BLIZZARD", "MY FROST CROWN... IT'S MELTING FROM JOY!", "PERHAPS CHRISTMAS ISN'T SO BAD AFTER ALL..."});
-            dialogueQueue.push_back({0, "SANTA CLAUS", "Merry Christmas to one and all!", "Let's finish the midnight celebration!"});
+            dialogueQueue.push_back({3, "EMPEROR BLIZZARD", "THIS ISN'T OVER YET... THE STARLIGHT MINES AWAIT!", "MY OVERLORD WILL NEVER LET YOU PASS!"});
+            dialogueQueue.push_back({0, "SANTA CLAUS", "Then let's ride into World 5, Dasher & Rudolph!", "No trap can stop Christmas joy!"});
+        }
+    } else if (levelIdx == 19) {
+        if (!victory) {
+            dialogueQueue.push_back({1, "CLOCKWORK KRAMPUS", "TICK-TOCK! MY SAWS & FLAME JETS GUARD THE MINES!", "PREPARE FOR TOTAL TOYBOX ANNIHILATION!"});
+            dialogueQueue.push_back({0, "SANTA CLAUS", "Crazy dolls and naughty bombs won't stop me!", "Time to pull the plug on your gears!"});
+        } else {
+            dialogueQueue.push_back({0, "SANTA CLAUS", "The Starlight Mines are peaceful again!", "Onward to the Polar Citadel in World 6!"});
+        }
+    } else {
+        if (!victory) {
+            dialogueQueue.push_back({4, "POLAR OVERLORD", "FOOLISH SANTA! WELCOME TO MY POLAR CITADEL!", "ZOMBIES, WRAITHS & FROST STORMS OBEY MY CROWN!"});
+            dialogueQueue.push_back({0, "SANTA CLAUS", "Every child deserves presents under the tree!", "Time to shatter your icy curse once and for all!"});
+        } else {
+            dialogueQueue.push_back({4, "POLAR OVERLORD", "IMPOSSIBLE... YOUR STARLIGHT SHINES TOO BRIGHT!", "THE POLAR CITADEL SURRENDERS TO CHRISTMAS..."});
+            dialogueQueue.push_back({0, "SANTA CLAUS", "Merry Christmas to one and all across every world!", "Let's light up the sky with fireworks!"});
         }
     }
     dialogueActive = !dialogueQueue.empty();
@@ -593,7 +678,7 @@ void Game::hurtPlayer(int dmg, float knockDirX) {
     damageTaken++;
     comboCount = 0;
     comboTimer = 0.0f;
-    player.invulnTimer = 1.4f;
+    player.invulnTimer = 1.05f;
     assets.playSfx(SfxId::HURT, saveData.sfxVol);
     triggerShake(0.22f, 4.0f);
     spawnSparkles(player.x + 8.0f, player.y + 8.0f, 10, SDL_Color{255, 90, 90, 255});
@@ -710,9 +795,9 @@ void Game::update(float dt) {
 
 void Game::updateSnow(float dt) {
     float gustOffset = 0.0f;
-    if (state == GameState::PLAYING && (level.biome == BiomeId::ICE || level.id >= 13 || level.mode == LevelMode::ENDLESS_SLEIGH)) {
+    if (state == GameState::PLAYING && (level.biome == BiomeId::ICE || level.biome == BiomeId::CITADEL || level.id >= 14 || level.mode == LevelMode::ENDLESS_SLEIGH)) {
         windGustTimer += dt;
-        windStrength = std::sin(windGustTimer * 0.9f) * 26.0f;
+        windStrength = std::sin(windGustTimer * 0.9f) * 28.0f;
         gustOffset = windStrength * 2.4f;
     } else {
         windStrength = 0.0f;
@@ -775,26 +860,23 @@ void Game::updateLevelSelect(float dt) {
         levelSelectCursor = (levelSelectCursor + 1) % NUM_LEVELS;
         assets.playSfx(SfxId::MENU_MOVE, saveData.sfxVol);
     }
-    if (menuLeftPressed) {
-        if (levelSelectCursor < 3) levelSelectCursor = std::min(15, 12 + levelSelectCursor);
-        else if (levelSelectCursor < 8) levelSelectCursor = std::min(2, levelSelectCursor - 3);
-        else if (levelSelectCursor < 12) levelSelectCursor = 3 + (levelSelectCursor - 8);
-        else levelSelectCursor = std::min(11, 8 + (levelSelectCursor - 12));
-        assets.playSfx(SfxId::MENU_MOVE, saveData.sfxVol);
-    }
-    if (menuRightPressed) {
-        if (levelSelectCursor < 3) levelSelectCursor = 3 + levelSelectCursor;
-        else if (levelSelectCursor < 8) levelSelectCursor = std::min(11, 8 + (levelSelectCursor - 3));
-        else if (levelSelectCursor < 12) levelSelectCursor = 12 + (levelSelectCursor - 8);
-        else levelSelectCursor = std::min(2, levelSelectCursor - 12);
+    if (menuLeftPressed || menuRightPressed) {
+        int page = levelSelectCursor / 8;
+        int local = levelSelectCursor % 8;
+        int leftLim = (page == 0) ? 3 : 4;
+        if (local < leftLim) {
+            levelSelectCursor = std::min(page * 8 + 7, page * 8 + leftLim + local);
+        } else {
+            levelSelectCursor = page * 8 + std::min(leftLim - 1, local - leftLim);
+        }
         assets.playSfx(SfxId::MENU_MOVE, saveData.sfxVol);
     }
     if (input.lPressed) {
-        levelSelectCursor = std::max(0, levelSelectCursor - 8);
+        levelSelectCursor = (levelSelectCursor - 8 + NUM_LEVELS) % NUM_LEVELS;
         assets.playSfx(SfxId::MENU_MOVE, saveData.sfxVol);
     }
     if (input.rPressed) {
-        levelSelectCursor = std::min(NUM_LEVELS - 1, levelSelectCursor + 8);
+        levelSelectCursor = (levelSelectCursor + 8) % NUM_LEVELS;
         assets.playSfx(SfxId::MENU_MOVE, saveData.sfxVol);
     }
     if (input.selectPressed) {
@@ -875,7 +957,7 @@ void Game::updateLevelIntro(float dt) {
     stateTimer -= dt;
     if (stateTimer <= 0.0f || input.jumpPressed || input.startPressed) {
         state = GameState::PLAYING;
-        if (level.id == 7 || level.id == 11 || level.id == 15) {
+        if (isBossStage(level.id)) {
             triggerBossDialogue(level.id, false);
         }
     }
@@ -934,7 +1016,7 @@ void Game::updatePlaying(float dt) {
     updateParticles(dt);
     updateCamera(dt);
 
-    bool hasBoss = (level.id == 7 || level.id == 11 || level.id == 15);
+    bool hasBoss = isBossStage(level.id);
     if (hasBoss) {
         bool bossAlive = false;
         for (const auto& e : level.enemies) {
@@ -984,7 +1066,7 @@ void Game::updateEndlessSleigh(float dt) {
     endlessDistPx += step;
     endlessSpawnDist -= step;
     int distMeters = static_cast<int>(endlessDistPx / 12.0f);
-    level.scrollSpeed = std::min(205.0f, 96.0f + distMeters * 0.08f);
+    level.scrollSpeed = std::min(235.0f, 98.0f + distMeters * 0.095f);
     if (distMeters >= 800) {
         unlockAchievement(8, "ENDLESS MARATHON");
     }
@@ -1060,21 +1142,27 @@ void Game::updateEndlessSleigh(float dt) {
         }
 
         EnemyObj f;
-        f.kind = (endlessWaveCount % 5 == 0) ? EnemyKind::BOMB_PRESENT : ((endlessWaveCount % 3 == 0) ? EnemyKind::SNOWFLAKE_FLY : EnemyKind::NIGHT_BIRD);
+        int waveType = endlessWaveCount % 7;
+        if (waveType == 0) f.kind = EnemyKind::BOMB_PRESENT;
+        else if (waveType == 1) f.kind = EnemyKind::FROST_WRAITH;
+        else if (waveType == 2) f.kind = EnemyKind::SPIN_SAW;
+        else if (waveType == 3) f.kind = EnemyKind::SPOOKY_GHOST;
+        else if (waveType == 4) f.kind = EnemyKind::SNOWFLAKE_FLY;
+        else f.kind = EnemyKind::NIGHT_BIRD;
         f.x = spawnX + 48.0f;
-        f.y = static_cast<float>(44 + ((endlessWaveCount * 29) % 92));
+        f.y = static_cast<float>(42 + ((endlessWaveCount * 29) % 96));
         f.startX = f.x;
         f.startY = f.y;
-        f.patrolMinX = f.x - 40.0f;
-        f.patrolMaxX = f.x + 40.0f;
-        f.vx = -32.0f;
+        f.patrolMinX = f.x - 42.0f;
+        f.patrolMaxX = f.x + 42.0f;
+        f.vx = -38.0f;
         f.vy = 0.0f;
-        f.hp = (f.kind == EnemyKind::SNOWFLAKE_FLY) ? 2 : 1;
+        f.hp = (f.kind == EnemyKind::SNOWFLAKE_FLY || f.kind == EnemyKind::FROST_WRAITH || f.kind == EnemyKind::SPOOKY_GHOST) ? 2 : 1;
         f.maxHp = f.hp;
         f.facing = -1;
         f.state = 0;
         f.timer = 0.0f;
-        f.shootTimer = 1.5f;
+        f.shootTimer = 1.4f;
         f.animTime = 0.0f;
         f.hurtFlash = 0.0f;
         f.alive = true;
@@ -1091,6 +1179,18 @@ void Game::updateEndlessSleigh(float dt) {
             ic.patrolMaxX = ic.x;
             ic.hp = 1;
             level.enemies.push_back(ic);
+        }
+        if (endlessWaveCount >= 4 && endlessWaveCount % 4 == 3) {
+            EnemyObj fl = f;
+            fl.kind = EnemyKind::FLAME_JET;
+            fl.x = spawnX + 104.0f;
+            fl.y = 13.0f * TILE_SIZE;
+            fl.startX = fl.x;
+            fl.startY = fl.y;
+            fl.patrolMinX = fl.x;
+            fl.patrolMaxX = fl.x;
+            fl.hp = 99;
+            level.enemies.push_back(fl);
         }
     }
 }
@@ -1230,16 +1330,19 @@ void Game::completeLevel() {
     if (saveData.levels[0].cleared) saveData.achievementsMask |= (1u << 0);
     if (saveData.totalChimneysLifetime >= 30) saveData.achievementsMask |= (1u << 1);
     if (saveData.levels[2].cleared && saveData.levels[6].cleared && saveData.levels[10].cleared &&
-        saveData.levels[13].cleared && saveData.levels[14].cleared) {
+        saveData.levels[13].cleared && saveData.levels[14].cleared &&
+        saveData.levels[18].cleared && saveData.levels[22].cleared) {
         saveData.achievementsMask |= (1u << 2);
     }
     if (saveData.levels[7].cleared) saveData.achievementsMask |= (1u << 3);
     if (saveData.levels[11].cleared) saveData.achievementsMask |= (1u << 4);
     if (saveData.levels[15].cleared) saveData.achievementsMask |= (1u << 5);
-    if ((level.mode == LevelMode::BOSS || level.id == 11) && damageTaken == 0) {
+    if (isBossStage(level.id) && damageTaken == 0) {
         saveData.achievementsMask |= (1u << 6);
     }
-    if (getTotalStars() >= 40) saveData.achievementsMask |= (1u << 9);
+    if (getTotalStars() >= 55) saveData.achievementsMask |= (1u << 9);
+    if (saveData.levels[19].cleared) saveData.achievementsMask |= (1u << 10);
+    if (saveData.levels[23].cleared) saveData.achievementsMask |= (1u << 11);
 
     writeSave();
 
@@ -1289,7 +1392,7 @@ bool Game::querySleighTiles(float x, float y, bool& outHazard) const {
     for (int ty = minTy; ty <= maxTy; ++ty) {
         for (int tx = minTx; tx <= maxTx; ++tx) {
             uint8_t s = getTileSolid(tx, ty);
-            if (s == TILE_SPIKE || s == TILE_FIRE) {
+            if (s == TILE_SPIKE || s == TILE_FIRE || (s == TILE_POP_SPIKE && isPopSpikeActive())) {
                 outHazard = true;
             } else if (s == TILE_SOLID || s == TILE_ICE_SLIP || s == TILE_CONVEYOR_R ||
                        s == TILE_CONVEYOR_L || s == TILE_SPRING) {
@@ -1345,7 +1448,7 @@ void Game::resolveMapCollisionY(float& x, float& y, float w, float h, float prev
             bool landedOnRow = false;
             for (int tx = leftT; tx <= rightT; ++tx) {
                 uint8_t rawS = getTileSolid(tx, ty);
-                if (rawS == TILE_SPIKE || rawS == TILE_FIRE) {
+                if (rawS == TILE_SPIKE || rawS == TILE_FIRE || (rawS == TILE_POP_SPIKE && isPopSpikeActive())) {
                     hitHazard = true;
                 }
                 if (isTileSolidForBody(tx, ty, true, prevBottom, dropThrough)) {
@@ -1390,7 +1493,7 @@ void Game::resolveMapCollisionY(float& x, float& y, float w, float h, float prev
     for (int ty = bodyTop; ty <= bodyBot; ++ty) {
         for (int tx = bodyLeft; tx <= bodyRight; ++tx) {
             uint8_t s = getTileSolid(tx, ty);
-            if (s == TILE_SPIKE || s == TILE_FIRE) {
+            if (s == TILE_SPIKE || s == TILE_FIRE || (s == TILE_POP_SPIKE && isPopSpikeActive())) {
                 hitHazard = true;
             }
         }
@@ -1473,7 +1576,7 @@ void Game::updatePlatformPlayer(float dt) {
 
     if (input.dashPressed && player.dashCooldown <= 0.0f && player.dashTimer <= 0.0f) {
         player.dashTimer = 0.16f;
-        player.dashCooldown = 0.55f;
+        player.dashCooldown = 0.62f;
         player.vx = player.facing * 290.0f;
         player.vy = 0.0f;
         assets.playSfx(SfxId::DASH, saveData.sfxVol);
@@ -1564,6 +1667,9 @@ void Game::updatePlatformPlayer(float dt) {
     float prevBottom = by + PH;
 
     bx += player.vx * dt;
+    if (std::fabs(windStrength) > 16.0f && !isBossStage(level.id) && level.id >= 14) {
+        bx += windStrength * 0.48f * dt;
+    }
     resolveMapCollisionX(bx, by, PW, PH, player.vx);
 
     by += player.vy * dt;
@@ -1649,8 +1755,8 @@ void Game::updateSleighPlayer(float dt) {
     }
 
     if (input.dashPressed && player.dashCooldown <= 0.0f) {
-        player.dashTimer = 0.35f;
-        player.dashCooldown = 1.1f;
+        player.dashTimer = 0.32f;
+        player.dashCooldown = 1.15f;
         assets.playSfx(SfxId::DASH, saveData.sfxVol);
     }
 
@@ -1757,6 +1863,7 @@ void Game::updateEnemies(float dt) {
     bool sleighShape = (level.mode == LevelMode::SLEIGH || level.mode == LevelMode::ENDLESS_SLEIGH);
     float pBoxW = sleighShape ? 40.0f : 10.0f;
     float pBoxH = sleighShape ? 14.0f : 13.0f;
+    float diffMult = getDifficultyScale();
 
     for (auto& e : level.enemies) {
         if (!e.alive) continue;
@@ -1771,30 +1878,71 @@ void Game::updateEnemies(float dt) {
             updateAerialBoss(e, dt);
             continue;
         }
+        if (e.kind == EnemyKind::BOSS_OVERLORD) {
+            updateOverlordBoss(e, dt);
+            continue;
+        }
+
+        if (e.kind == EnemyKind::SPIN_SAW) {
+            if (e.timer > 0.0f) {
+                e.timer -= dt;
+                continue;
+            }
+            float sawSpd = (82.0f + (sleighShape ? 22.0f : 0.0f)) * diffMult;
+            e.x += e.facing * sawSpd * dt;
+            if (e.x <= e.patrolMinX) {
+                e.x = e.patrolMinX;
+                e.facing = 1;
+            } else if (e.x >= e.patrolMaxX) {
+                e.x = e.patrolMaxX;
+                e.facing = -1;
+            }
+            if (aabbOverlap(pBoxX, pBoxY, pBoxW, pBoxH, e.x + 2.0f, e.y + 2.0f, 12.0f, 12.0f)) {
+                if (player.starTimer <= 0.0f && player.dashTimer <= 0.0f) {
+                    hurtPlayer(1, (player.x < e.x) ? -1.0f : 1.0f);
+                }
+            }
+            continue;
+        }
+
+        if (e.kind == EnemyKind::FLAME_JET) {
+            if (e.timer > 0.0f) {
+                e.timer -= dt;
+                continue;
+            }
+            if (isFlameJetActive(e)) {
+                if (aabbOverlap(pBoxX, pBoxY, pBoxW, pBoxH, e.x + 3.0f, e.y - 14.0f, 10.0f, 28.0f)) {
+                    if (player.starTimer <= 0.0f && player.dashTimer <= 0.0f) {
+                        hurtPlayer(1, (player.x < e.x) ? -1.0f : 1.0f);
+                    }
+                }
+            }
+            continue;
+        }
 
         if (e.kind == EnemyKind::ICICLE_DROP) {
             if (e.state == 0) {
                 bool triggerIcicle = false;
                 if (sleighShape) {
                     float dxAhead = (e.x + 8.0f) - (player.x + 24.0f);
-                    triggerIcicle = (dxAhead >= -24.0f && dxAhead <= std::max(64.0f, level.scrollSpeed * 0.72f)) &&
-                                    (player.y >= e.y - 8.0f && player.y < e.y + 180.0f);
+                    triggerIcicle = (dxAhead >= -24.0f && dxAhead <= std::max(70.0f, level.scrollSpeed * 0.75f)) &&
+                                    (player.y >= e.y - 8.0f && player.y < e.y + 185.0f);
                 } else {
-                    triggerIcicle = std::fabs((player.x + 8.0f) - (e.x + 8.0f)) < 46.0f &&
-                                    player.y >= e.y - 8.0f && player.y < e.y + 180.0f;
+                    triggerIcicle = std::fabs((player.x + 8.0f) - (e.x + 8.0f)) < 50.0f &&
+                                    player.y >= e.y - 8.0f && player.y < e.y + 185.0f;
                 }
                 if (triggerIcicle) {
                     e.state = 1;
-                    e.timer = 0.38f;
+                    e.timer = std::max(0.24f, 0.38f / diffMult);
                 }
             } else if (e.state == 1) {
                 e.timer -= dt;
                 if (e.timer <= 0.0f) {
                     e.state = 2;
-                    e.vy = 20.0f;
+                    e.vy = 25.0f;
                 }
             } else if (e.state == 2) {
-                e.vy = std::min(290.0f, e.vy + 780.0f * dt);
+                e.vy = std::min(315.0f, e.vy + 820.0f * dt);
                 e.y += e.vy * dt;
                 int tx = static_cast<int>((e.x + 8.0f) / TILE_SIZE);
                 int ty = static_cast<int>((e.y + 14.0f) / TILE_SIZE);
@@ -1803,7 +1951,7 @@ void Game::updateEnemies(float dt) {
                     s == TILE_SPRING || e.y > static_cast<float>(level.height * TILE_SIZE + 8)) {
                     spawnSparkles(e.x + 8.0f, e.y + 10.0f, 8, SDL_Color{165, 240, 255, 255});
                     e.state = 3;
-                    e.timer = 3.0f;
+                    e.timer = 2.6f;
                     e.vy = 0.0f;
                 }
             } else {
@@ -1820,7 +1968,7 @@ void Game::updateEnemies(float dt) {
             if (aabbOverlap(pBoxX, pBoxY, pBoxW, pBoxH, e.x + 3.0f, e.y + 1.0f, 10.0f, 13.0f)) {
                 if (player.starTimer > 0.0f || player.dashTimer > 0.0f) {
                     e.state = 3;
-                    e.timer = 3.0f;
+                    e.timer = 2.6f;
                     e.vy = 0.0f;
                     score += 100;
                     assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
@@ -1833,34 +1981,99 @@ void Game::updateEnemies(float dt) {
             continue;
         }
 
-        if (e.kind == EnemyKind::SNOWFLAKE_FLY || e.kind == EnemyKind::NIGHT_BIRD) {
-            float birdSpd = (level.mode == LevelMode::SLEIGH && level.scrollSpeed >= 120.0f) ? 84.0f : 64.0f;
-            float flySpeed = (e.kind == EnemyKind::NIGHT_BIRD) ? birdSpd : 32.0f;
-            if (e.vx == 0.0f) e.vx = -flySpeed;
-            e.x += (e.vx > 0.0f ? flySpeed : -flySpeed) * dt;
-            if (e.x <= e.patrolMinX) {
-                e.x = e.patrolMinX;
-                e.vx = flySpeed;
-                e.facing = 1;
-            } else if (e.x >= e.patrolMaxX) {
-                e.x = e.patrolMaxX;
-                e.vx = -flySpeed;
-                e.facing = -1;
+        if (e.kind == EnemyKind::SNOWFLAKE_FLY || e.kind == EnemyKind::NIGHT_BIRD ||
+            e.kind == EnemyKind::FROST_WRAITH || e.kind == EnemyKind::SPOOKY_GHOST) {
+            if (e.kind == EnemyKind::SPOOKY_GHOST) {
+                float dxP = (player.x + 4.0f) - e.x;
+                float dyP = (player.y + 2.0f) - e.y;
+                float dist = std::sqrt(dxP * dxP + dyP * dyP);
+                bool lookingAtGhost = !sleighShape && (((e.x > player.x) && (player.facing > 0)) || ((e.x < player.x) && (player.facing < 0)));
+                if (dist > 2.0f && dist < 210.0f) {
+                    e.state = lookingAtGhost ? 1 : 0;
+                    float spd = (lookingAtGhost ? 20.0f : 78.0f) * diffMult;
+                    e.vx = (dxP / dist) * spd;
+                    e.vy = (dyP / dist) * spd * 0.85f;
+                    e.x += e.vx * dt;
+                    e.y += e.vy * dt;
+                    e.facing = (dxP >= 0.0f) ? 1 : -1;
+                } else {
+                    e.state = 0;
+                    float patrolSpd = 38.0f * diffMult;
+                    if (e.vx == 0.0f) e.vx = -patrolSpd;
+                    e.x += (e.vx >= 0.0f ? patrolSpd : -patrolSpd) * dt;
+                    if (e.x <= e.patrolMinX) {
+                        e.x = e.patrolMinX;
+                        e.vx = patrolSpd;
+                    } else if (e.x >= e.patrolMaxX) {
+                        e.x = e.patrolMaxX;
+                        e.vx = -patrolSpd;
+                    }
+                    e.facing = (e.vx >= 0.0f) ? 1 : -1;
+                    e.y = e.startY + std::sin(e.animTime * 3.2f) * 12.0f;
+                }
+            } else if (e.kind == EnemyKind::FROST_WRAITH) {
+                float dxP = (player.x + 4.0f) - e.x;
+                float dyP = (player.y + 2.0f) - e.y;
+                float dist = std::sqrt(dxP * dxP + dyP * dyP);
+                if (dist > 2.0f && dist < 185.0f) {
+                    float spd = 66.0f * diffMult;
+                    e.vx = (dxP / dist) * spd;
+                    e.vy = (dyP / dist) * spd * 0.78f;
+                    e.x += e.vx * dt;
+                    e.y += e.vy * dt;
+                    e.x = clampf(e.x, e.patrolMinX - 80.0f, e.patrolMaxX + 80.0f);
+                    e.y = clampf(e.y, 24.0f, 224.0f);
+                    e.facing = (dxP >= 0.0f) ? 1 : -1;
+                } else {
+                    float patrolSpd = 38.0f * diffMult;
+                    if (e.vx == 0.0f) e.vx = -patrolSpd;
+                    e.x += (e.vx >= 0.0f ? patrolSpd : -patrolSpd) * dt;
+                    if (e.x <= e.patrolMinX) {
+                        e.x = e.patrolMinX;
+                        e.vx = patrolSpd;
+                    } else if (e.x >= e.patrolMaxX) {
+                        e.x = e.patrolMaxX;
+                        e.vx = -patrolSpd;
+                    }
+                    e.facing = (e.vx >= 0.0f) ? 1 : -1;
+                    e.y = e.startY + std::sin(e.animTime * 3.0f) * 12.0f;
+                }
             } else {
-                e.facing = (e.vx >= 0.0f) ? 1 : -1;
+                float birdSpd = ((level.mode == LevelMode::SLEIGH && level.scrollSpeed >= 120.0f) ? 84.0f : 64.0f) * diffMult;
+                float flySpeed = (e.kind == EnemyKind::NIGHT_BIRD) ? birdSpd : (34.0f * diffMult);
+                if (e.vx == 0.0f) e.vx = -flySpeed;
+                e.x += (e.vx > 0.0f ? flySpeed : -flySpeed) * dt;
+                if (e.x <= e.patrolMinX) {
+                    e.x = e.patrolMinX;
+                    e.vx = flySpeed;
+                    e.facing = 1;
+                } else if (e.x >= e.patrolMaxX) {
+                    e.x = e.patrolMaxX;
+                    e.vx = -flySpeed;
+                    e.facing = -1;
+                } else {
+                    e.facing = (e.vx >= 0.0f) ? 1 : -1;
+                }
+                e.y = e.startY + std::sin(e.animTime * (e.kind == EnemyKind::NIGHT_BIRD ? 4.4f : 2.9f)) * 14.0f;
             }
-            e.y = e.startY + std::sin(e.animTime * (e.kind == EnemyKind::NIGHT_BIRD ? 4.2f : 2.8f)) * 14.0f;
 
             if (aabbOverlap(pBoxX, pBoxY, pBoxW, pBoxH, e.x + 2.0f, e.y + 2.0f, 14.0f, 14.0f)) {
-                bool stomping = !sleighShape && (e.kind == EnemyKind::NIGHT_BIRD) &&
+                bool stomping = !sleighShape && (e.kind == EnemyKind::NIGHT_BIRD || e.kind == EnemyKind::FROST_WRAITH || e.kind == EnemyKind::SPOOKY_GHOST) &&
                                 (player.vy > 30.0f) && (player.y + 10.0f <= e.y + 8.0f);
                 if (player.starTimer > 0.0f || player.dashTimer > 0.0f || stomping) {
-                    e.alive = false;
-                    score += 200;
+                    e.hp--;
+                    e.hurtFlash = 0.25f;
                     if (stomping) player.vy = -255.0f;
-                    assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
-                    spawnSparkles(e.x + 8.0f, e.y + 8.0f, 14, SDL_Color{150, 235, 255, 255});
-                    addFloatingText("+200", e.x, e.y - 6.0f, SDL_Color{150, 240, 255, 255});
+                    if ((e.kind != EnemyKind::FROST_WRAITH && e.kind != EnemyKind::SPOOKY_GHOST) || e.hp <= 0) {
+                        e.alive = false;
+                        int pts = (e.kind == EnemyKind::FROST_WRAITH || e.kind == EnemyKind::SPOOKY_GHOST) ? 250 : 200;
+                        score += pts;
+                        assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
+                        spawnSparkles(e.x + 8.0f, e.y + 8.0f, 14, SDL_Color{150, 235, 255, 255});
+                        addFloatingText("+" + std::to_string(pts), e.x, e.y - 6.0f, SDL_Color{150, 240, 255, 255});
+                    } else {
+                        assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
+                    }
                 } else {
                     hurtPlayer(1, (player.x < e.x) ? -1.0f : 1.0f);
                 }
@@ -1870,14 +2083,14 @@ void Game::updateEnemies(float dt) {
 
         if (e.kind == EnemyKind::JACK_TOY) {
             if (e.state == 0) {
-                float speedScale = (std::fabs(player.x - e.x) < 96.0f) ? 1.8f : 1.0f;
+                float speedScale = ((std::fabs(player.x - e.x) < 96.0f) ? 1.85f : 1.0f) * diffMult;
                 e.timer -= dt * speedScale;
                 if (e.timer <= 0.0f) {
                     e.state = 1;
-                    e.vy = -270.0f;
+                    e.vy = -275.0f;
                 }
             } else {
-                e.x += e.facing * 76.0f * dt;
+                e.x += e.facing * (78.0f * diffMult) * dt;
                 if (e.x <= e.patrolMinX) {
                     e.x = e.patrolMinX;
                     e.facing = 1;
@@ -1891,7 +2104,7 @@ void Game::updateEnemies(float dt) {
                     e.y = e.startY;
                     e.vy = 0.0f;
                     e.state = 0;
-                    e.timer = 0.55f;
+                    e.timer = std::max(0.28f, 0.55f / diffMult);
                 }
             }
 
@@ -1913,7 +2126,7 @@ void Game::updateEnemies(float dt) {
         }
 
         if (e.kind == EnemyKind::BOMB_PRESENT) {
-            e.x += e.facing * 24.0f * dt;
+            e.x += e.facing * (26.0f * diffMult) * dt;
             if (e.x <= e.patrolMinX) {
                 e.x = e.patrolMinX;
                 e.facing = 1;
@@ -1936,9 +2149,9 @@ void Game::updateEnemies(float dt) {
                 continue;
             }
 
-            if (e.state == 0 && std::fabs(player.x - e.x) < 66.0f && std::fabs(player.y - e.y) < 56.0f) {
+            if (e.state == 0 && std::fabs(player.x - e.x) < 70.0f && std::fabs(player.y - e.y) < 58.0f) {
                 e.state = 1;
-                e.timer = 0.85f;
+                e.timer = std::max(0.55f, 0.85f / diffMult);
             }
             if (e.state == 1) {
                 e.timer -= dt;
@@ -1957,15 +2170,211 @@ void Game::updateEnemies(float dt) {
             continue;
         }
 
-        if (e.kind == EnemyKind::FROST_HOPPER) {
+        if (e.kind == EnemyKind::EMBER_WHEEL) {
+            e.x += e.facing * (92.0f * diffMult) * dt;
+            if (e.x <= e.patrolMinX) {
+                e.x = e.patrolMinX;
+                e.facing = 1;
+            } else if (e.x >= e.patrolMaxX) {
+                e.x = e.patrolMaxX;
+                e.facing = -1;
+            }
+            if (aabbOverlap(pBoxX, pBoxY, pBoxW, pBoxH, e.x + 2.0f, e.y + 2.0f, 12.0f, 13.0f)) {
+                if (player.starTimer > 0.0f || player.dashTimer > 0.0f) {
+                    e.alive = false;
+                    score += 225;
+                    assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
+                    spawnExplosion(e.x + 8.0f, e.y + 8.0f, 4);
+                    addFloatingText("+225", e.x, e.y - 6.0f, SDL_Color{255, 185, 85, 255});
+                } else {
+                    hurtPlayer(1, (player.x < e.x) ? -1.0f : 1.0f);
+                }
+            }
+            continue;
+        }
+
+        if (e.kind == EnemyKind::AMBUSH_IMP) {
             if (e.state == 0) {
-                e.timer -= dt;
-                if (e.timer <= 0.0f) {
+                if (std::fabs(player.x - e.x) < 78.0f && std::fabs(player.y - e.y) < 58.0f) {
                     e.state = 1;
-                    e.vy = -210.0f;
+                    e.timer = 0.24f;
+                    e.vy = -130.0f;
+                    e.shootTimer = 0.75f;
+                    e.facing = (player.x >= e.x) ? 1 : -1;
+                    assets.playSfx(SfxId::SPRING, saveData.sfxVol);
+                    spawnSparkles(e.x + 8.0f, e.y + 12.0f, 6, SDL_Color{255, 110, 80, 255});
+                }
+                continue;
+            } else {
+                if (e.timer > 0.0f) e.timer -= dt;
+                if (e.y < e.startY || e.vy < 0.0f) {
+                    e.vy += 600.0f * dt;
+                    e.y += e.vy * dt;
+                    if (e.y >= e.startY) {
+                        e.y = e.startY;
+                        e.vy = 0.0f;
+                    }
+                }
+                e.x += e.facing * (44.0f * diffMult) * dt;
+                if (e.x <= e.patrolMinX) {
+                    e.x = e.patrolMinX;
+                    e.facing = 1;
+                } else if (e.x >= e.patrolMaxX) {
+                    e.x = e.patrolMaxX;
+                    e.facing = -1;
+                }
+                e.shootTimer -= dt;
+                if (e.shootTimer <= 0.0f && std::fabs(player.x - e.x) < 175.0f && std::fabs(player.y - e.y) < 90.0f) {
+                    e.shootTimer = std::max(1.05f, 1.75f / diffMult);
+                    e.facing = (player.x >= e.x) ? 1 : -1;
+                    Projectile co;
+                    co.fromPlayer = false;
+                    co.kind = 4;
+                    co.x = e.x + 5.0f;
+                    co.y = e.y + 2.0f;
+                    co.vx = e.facing * (120.0f * diffMult);
+                    co.vy = -125.0f;
+                    co.life = 2.1f;
+                    co.active = true;
+                    projectiles.push_back(co);
+                }
+                if (e.timer > 0.0f) continue;
+            }
+        } else if (e.kind == EnemyKind::ELF_GUNNER) {
+            if (e.state == 0) {
+                e.x += e.facing * (54.0f * diffMult) * dt;
+                if (e.x <= e.patrolMinX) {
+                    e.x = e.patrolMinX;
+                    e.facing = 1;
+                } else if (e.x >= e.patrolMaxX) {
+                    e.x = e.patrolMaxX;
+                    e.facing = -1;
+                }
+                e.shootTimer -= dt;
+                float detectY = sleighShape ? 115.0f : 44.0f;
+                if (e.shootTimer <= 0.0f && std::fabs(player.x - e.x) < 220.0f && std::fabs(player.y - e.y) < detectY) {
+                    e.state = 1;
+                    e.timer = 0.42f;
+                    e.facing = (player.x >= e.x) ? 1 : -1;
                 }
             } else {
-                e.x += e.facing * 58.0f * dt;
+                e.timer -= dt;
+                if (e.timer <= 0.0f) {
+                    e.state = 0;
+                    e.shootTimer = std::max(0.95f, 1.65f / diffMult);
+                    Projectile pl;
+                    pl.fromPlayer = false;
+                    pl.kind = 3;
+                    pl.x = e.x + (e.facing > 0 ? 12.0f : -2.0f);
+                    pl.y = e.y + 5.0f;
+                    pl.vx = e.facing * (185.0f * diffMult);
+                    pl.vy = 0.0f;
+                    pl.life = 1.9f;
+                    pl.active = true;
+                    projectiles.push_back(pl);
+                }
+            }
+        } else if (e.kind == EnemyKind::FROST_ZOMBIE) {
+            float distY = std::fabs(player.y - e.y);
+            float distX = player.x - e.x;
+            float speed = 34.0f * diffMult;
+            if (distY < 32.0f && std::fabs(distX) < 105.0f) {
+                e.state = 1;
+                speed = 76.0f * diffMult;
+                e.facing = (distX >= 0.0f) ? 1 : -1;
+            } else {
+                e.state = 0;
+            }
+            e.x += e.facing * speed * dt;
+            if (e.x <= e.patrolMinX) {
+                e.x = e.patrolMinX;
+                e.facing = 1;
+                e.state = 0;
+            } else if (e.x >= e.patrolMaxX) {
+                e.x = e.patrolMaxX;
+                e.facing = -1;
+                e.state = 0;
+            }
+        } else if (e.kind == EnemyKind::NAUGHTY_KID) {
+            e.x += e.facing * (68.0f * diffMult) * dt;
+            if (e.x <= e.patrolMinX) {
+                e.x = e.patrolMinX;
+                e.facing = 1;
+            } else if (e.x >= e.patrolMaxX) {
+                e.x = e.patrolMaxX;
+                e.facing = -1;
+            }
+            if (e.y < e.startY || e.vy < 0.0f) {
+                e.vy += 640.0f * dt;
+                e.y += e.vy * dt;
+                if (e.y >= e.startY) {
+                    e.y = e.startY;
+                    e.vy = 0.0f;
+                }
+            }
+            e.shootTimer -= dt;
+            if (e.state == 1) {
+                e.timer -= dt;
+                if (e.timer <= 0.0f) {
+                    e.state = 0;
+                    Projectile co;
+                    co.fromPlayer = false;
+                    co.kind = 4;
+                    co.x = e.x + 6.0f;
+                    co.y = e.y + 4.0f;
+                    co.vx = e.facing * (145.0f * diffMult);
+                    co.vy = -120.0f;
+                    co.life = 2.0f;
+                    co.active = true;
+                    projectiles.push_back(co);
+                }
+            } else if (e.shootTimer <= 0.0f && std::fabs(player.x - e.x) < 185.0f && std::fabs(player.y - e.y) < 88.0f) {
+                e.state = 1;
+                e.timer = 0.25f;
+                e.shootTimer = std::max(0.95f, 1.55f / diffMult);
+                e.facing = (player.x >= e.x) ? 1 : -1;
+                if (e.y >= e.startY) e.vy = -145.0f;
+            }
+        } else if (e.kind == EnemyKind::CRAZY_DOLL) {
+            float distY = std::fabs(player.y - e.y);
+            float distX = player.x - e.x;
+            float speed = (std::fabs(distX) < 120.0f && distY < 56.0f) ? (96.0f * diffMult) : (56.0f * diffMult);
+            if (std::fabs(distX) < 120.0f && distY < 56.0f) {
+                e.facing = (distX >= 0.0f) ? 1 : -1;
+            }
+            e.x += e.facing * speed * dt;
+            if (e.x <= e.patrolMinX) {
+                e.x = e.patrolMinX;
+                e.facing = 1;
+            } else if (e.x >= e.patrolMaxX) {
+                e.x = e.patrolMaxX;
+                e.facing = -1;
+            }
+            if (e.state == 0) {
+                e.timer -= dt * diffMult;
+                if (e.timer <= 0.0f) {
+                    e.state = 1;
+                    e.vy = -195.0f;
+                }
+            } else {
+                e.vy += 680.0f * dt;
+                e.y += e.vy * dt;
+                if (e.y >= e.startY) {
+                    e.y = e.startY;
+                    e.vy = 0.0f;
+                    e.state = 0;
+                    e.timer = 0.35f;
+                }
+            }
+        } else if (e.kind == EnemyKind::FROST_HOPPER) {
+            if (e.state == 0) {
+                e.timer -= dt * diffMult;
+                if (e.timer <= 0.0f) {
+                    e.state = 1;
+                    e.vy = -215.0f;
+                }
+            } else {
+                e.x += e.facing * (60.0f * diffMult) * dt;
                 if (e.x <= e.patrolMinX) {
                     e.x = e.patrolMinX;
                     e.facing = 1;
@@ -1979,15 +2388,15 @@ void Game::updateEnemies(float dt) {
                     e.y = e.startY;
                     e.vy = 0.0f;
                     e.state = 0;
-                    e.timer = 0.45f;
+                    e.timer = std::max(0.24f, 0.45f / diffMult);
                 }
             }
         } else if (e.kind == EnemyKind::TOY_BOT_RED || e.kind == EnemyKind::TOY_BOT_BLUE) {
             float distY = std::fabs(player.y - e.y);
             float distX = player.x - e.x;
-            float speed = 52.0f;
-            if (distY < 24.0f && std::fabs(distX) < 96.0f) {
-                speed = 82.0f;
+            float speed = 54.0f * diffMult;
+            if (distY < 24.0f && std::fabs(distX) < 102.0f) {
+                speed = 86.0f * diffMult;
                 e.facing = (distX >= 0.0f) ? 1 : -1;
             }
             e.x += e.facing * speed * dt;
@@ -2001,15 +2410,15 @@ void Game::updateEnemies(float dt) {
         } else if (e.kind == EnemyKind::PENGUIN_WALK || e.kind == EnemyKind::PENGUIN_SLIDE) {
             float distY = std::fabs(player.y - e.y);
             float distX = player.x - e.x;
-            float speed = 34.0f;
+            float speed = 36.0f * diffMult;
             if (e.kind == EnemyKind::PENGUIN_SLIDE) {
-                if (distY < 20.0f && std::fabs(distX) < 120.0f && e.state == 0) {
+                if (distY < 22.0f && std::fabs(distX) < 125.0f && e.state == 0) {
                     e.state = 1;
                     e.timer = 1.4f;
                     e.facing = (distX >= 0.0f) ? 1 : -1;
                 }
                 if (e.state == 1) {
-                    speed = 96.0f;
+                    speed = 98.0f * diffMult;
                     e.timer -= dt;
                     if (e.timer <= 0.0f) e.state = 0;
                 }
@@ -2026,7 +2435,7 @@ void Game::updateEnemies(float dt) {
             }
         } else if (e.kind == EnemyKind::SNOWMAN_THROW) {
             if (e.state == 0) {
-                e.x += e.facing * 22.0f * dt;
+                e.x += e.facing * (24.0f * diffMult) * dt;
                 if (e.x <= e.patrolMinX) {
                     e.x = e.patrolMinX;
                     e.facing = 1;
@@ -2035,23 +2444,23 @@ void Game::updateEnemies(float dt) {
                     e.facing = -1;
                 }
                 e.shootTimer -= dt;
-                float detectY = (level.mode == LevelMode::SLEIGH) ? 140.0f : 70.0f;
-                if (e.shootTimer <= 0.0f && std::fabs(player.x - e.x) < 190.0f && std::fabs(player.y - e.y) < detectY) {
+                float detectY = (level.mode == LevelMode::SLEIGH) ? 140.0f : 72.0f;
+                if (e.shootTimer <= 0.0f && std::fabs(player.x - e.x) < 195.0f && std::fabs(player.y - e.y) < detectY) {
                     e.state = 1;
-                    e.timer = 0.45f;
+                    e.timer = 0.42f;
                     e.facing = (player.x >= e.x) ? 1 : -1;
                 }
             } else {
                 e.timer -= dt;
                 if (e.timer <= 0.0f) {
                     e.state = 0;
-                    e.shootTimer = (level.mode == LevelMode::SLEIGH) ? 1.6f : 2.1f;
+                    e.shootTimer = std::max(0.95f, ((level.mode == LevelMode::SLEIGH) ? 1.55f : 2.0f) / diffMult);
                     Projectile sb;
                     sb.fromPlayer = false;
                     sb.kind = 1;
                     sb.x = e.x + 4.0f;
                     sb.y = e.y + 4.0f;
-                    sb.vx = e.facing * 125.0f;
+                    sb.vx = e.facing * (128.0f * diffMult);
                     sb.vy = (level.mode == LevelMode::SLEIGH && player.y < e.y - 24.0f) ? -145.0f : -55.0f;
                     sb.life = 2.2f;
                     sb.active = true;
@@ -2070,10 +2479,13 @@ void Game::updateEnemies(float dt) {
                 }
                 if (e.hp <= 0) {
                     e.alive = false;
-                    score += 150;
+                    int pts = (e.kind == EnemyKind::CRAZY_DOLL) ? 250 :
+                              ((e.kind == EnemyKind::FROST_ZOMBIE || e.kind == EnemyKind::NAUGHTY_KID ||
+                                e.kind == EnemyKind::ELF_GUNNER || e.kind == EnemyKind::AMBUSH_IMP) ? 225 : 150);
+                    score += pts;
                     assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
                     spawnSmoke(e.x + 8.0f, e.y + 8.0f, 4);
-                    addFloatingText("+150", e.x, e.y - 6.0f, SDL_Color{255, 240, 120, 255});
+                    addFloatingText("+" + std::to_string(pts), e.x, e.y - 6.0f, SDL_Color{255, 240, 120, 255});
                 } else {
                     assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
                 }
@@ -2098,20 +2510,25 @@ void Game::updateBoss(EnemyObj& boss, float dt) {
         if (boss.x >= arenaMaxX) boss.facing = -1;
 
         if (boss.shootTimer <= 0.0f) {
-            boss.shootTimer = (boss.hp <= 8) ? 1.15f : 1.55f;
-            Projectile sb;
-            sb.fromPlayer = false;
-            sb.kind = 1;
-            sb.x = boss.x + 12.0f;
-            sb.y = boss.y + 16.0f;
-            float dx = (player.x + 8.0f) - sb.x;
-            float dy = (player.y + 8.0f) - sb.y;
-            float len = std::max(1.0f, std::sqrt(dx * dx + dy * dy));
-            sb.vx = (dx / len) * 145.0f;
-            sb.vy = (dy / len) * 145.0f;
-            sb.life = 3.0f;
-            sb.active = true;
-            projectiles.push_back(sb);
+            float diffMult = getDifficultyScale();
+            boss.shootTimer = ((boss.hp <= boss.maxHp / 2) ? 1.15f : 1.55f) / diffMult;
+            int shots = (level.id >= 15) ? 2 : 1;
+            float dx = (player.x + 8.0f) - (boss.x + 12.0f);
+            float dy = (player.y + 8.0f) - (boss.y + 16.0f);
+            float baseAng = std::atan2(dy, dx);
+            for (int i = 0; i < shots; ++i) {
+                float off = (shots == 2) ? ((i == 0) ? -0.14f : 0.14f) : 0.0f;
+                Projectile sb;
+                sb.fromPlayer = false;
+                sb.kind = (level.id >= 19) ? 3 : 1;
+                sb.x = boss.x + 12.0f;
+                sb.y = boss.y + 16.0f;
+                sb.vx = std::cos(baseAng + off) * (145.0f * diffMult);
+                sb.vy = std::sin(baseAng + off) * (145.0f * diffMult);
+                sb.life = 3.0f;
+                sb.active = true;
+                projectiles.push_back(sb);
+            }
         }
 
         if (boss.timer >= 5.5f) {
@@ -2124,15 +2541,16 @@ void Game::updateBoss(EnemyObj& boss, float dt) {
         boss.x += (targetX - boss.x) * 3.0f * dt;
         boss.y += (targetY - boss.y) * 3.0f * dt;
         if (boss.timer >= 0.85f) {
-            for (int k = 0; k < 6; ++k) {
-                float ang = static_cast<float>(k) * (3.14159f / 3.0f) + boss.animTime;
+            int ringN = (level.id >= 19) ? 8 : 6;
+            for (int k = 0; k < ringN; ++k) {
+                float ang = static_cast<float>(k) * (6.28318f / static_cast<float>(ringN)) + boss.animTime;
                 Projectile sb;
                 sb.fromPlayer = false;
-                sb.kind = 1;
+                sb.kind = (level.id >= 19 && (k % 2 == 0)) ? 3 : 1;
                 sb.x = boss.x + 12.0f;
                 sb.y = boss.y + 12.0f;
-                sb.vx = std::cos(ang) * 125.0f;
-                sb.vy = std::sin(ang) * 125.0f;
+                sb.vx = std::cos(ang) * 130.0f;
+                sb.vy = std::sin(ang) * 130.0f;
                 sb.life = 3.2f;
                 sb.active = true;
                 projectiles.push_back(sb);
@@ -2244,6 +2662,133 @@ void Game::updateAerialBoss(EnemyObj& boss, float dt) {
     }
 }
 
+void Game::updateOverlordBoss(EnemyObj& boss, float dt) {
+    boss.timer += dt;
+    boss.shootTimer -= dt;
+    float rage = static_cast<float>(boss.maxHp - boss.hp);
+
+    float arenaMinX = 28.0f;
+    float arenaMaxX = 416.0f;
+
+    if (boss.state == 0) {
+        boss.x += boss.facing * (84.0f + rage * 2.8f) * dt;
+        boss.y = 58.0f + std::sin(boss.animTime * 2.9f) * 26.0f;
+        if (boss.x <= arenaMinX) boss.facing = 1;
+        if (boss.x >= arenaMaxX) boss.facing = -1;
+
+        if (boss.shootTimer <= 0.0f) {
+            boss.shootTimer = (boss.hp <= 16) ? 0.95f : 1.35f;
+            float dx = (player.x + 8.0f) - (boss.x + 16.0f);
+            float dy = (player.y + 8.0f) - (boss.y + 16.0f);
+            float baseAng = std::atan2(dy, dx);
+            int spread = (boss.hp <= 18) ? 3 : 2;
+            for (int i = 0; i < spread; ++i) {
+                float off = (spread == 3) ? ((i - 1) * 0.24f) : ((i == 0) ? -0.14f : 0.14f);
+                Projectile sb;
+                sb.fromPlayer = false;
+                sb.kind = 3;
+                sb.x = boss.x + 14.0f;
+                sb.y = boss.y + 16.0f;
+                sb.vx = std::cos(baseAng + off) * 165.0f;
+                sb.vy = std::sin(baseAng + off) * 165.0f;
+                sb.life = 2.8f;
+                sb.active = true;
+                projectiles.push_back(sb);
+            }
+            assets.playSfx(SfxId::THROW, saveData.sfxVol);
+        }
+
+        if (boss.timer >= 4.8f) {
+            boss.state = 1;
+            boss.timer = 0.0f;
+        }
+    } else if (boss.state == 1) {
+        float targetX = 224.0f;
+        float targetY = 82.0f;
+        boss.x += (targetX - boss.x) * 3.5f * dt;
+        boss.y += (targetY - boss.y) * 3.5f * dt;
+        if (boss.timer >= 0.78f) {
+            for (int k = 0; k < 8; ++k) {
+                float ang = static_cast<float>(k) * (3.14159f / 4.0f) + boss.animTime;
+                Projectile sb;
+                sb.fromPlayer = false;
+                sb.kind = (k % 2 == 0) ? 3 : 1;
+                sb.x = boss.x + 14.0f;
+                sb.y = boss.y + 14.0f;
+                sb.vx = std::cos(ang) * 140.0f;
+                sb.vy = std::sin(ang) * 140.0f;
+                sb.life = 3.0f;
+                sb.active = true;
+                projectiles.push_back(sb);
+            }
+            int activeHelpers = 0;
+            for (const auto& other : level.enemies) {
+                if (other.alive && !isBossEnemy(other.kind) && other.kind != EnemyKind::ICICLE_DROP &&
+                    other.kind != EnemyKind::SPIN_SAW && other.kind != EnemyKind::FLAME_JET) {
+                    activeHelpers++;
+                }
+            }
+            if (activeHelpers < 3) {
+                EnemyObj w;
+                w.kind = (boss.hp <= 16) ? EnemyKind::FROST_WRAITH : EnemyKind::CRAZY_DOLL;
+                w.x = (player.x < 240.0f) ? 360.0f : 80.0f;
+                w.y = (w.kind == EnemyKind::FROST_WRAITH) ? 90.0f : 13.0f * TILE_SIZE;
+                w.startX = w.x;
+                w.startY = w.y;
+                w.patrolMinX = 32.0f;
+                w.patrolMaxX = 432.0f;
+                w.vx = -60.0f;
+                w.vy = 0.0f;
+                w.hp = 2;
+                w.maxHp = 2;
+                w.facing = -1;
+                w.state = 0;
+                w.timer = 0.4f;
+                w.shootTimer = 1.4f;
+                w.animTime = 0.0f;
+                w.hurtFlash = 0.0f;
+                w.alive = true;
+                level.enemies.push_back(w);
+                spawnSparkles(w.x + 8.0f, w.y + 8.0f, 12, SDL_Color{220, 120, 255, 255});
+            }
+            assets.playSfx(SfxId::THROW, saveData.sfxVol);
+            boss.state = 2;
+            boss.timer = 0.0f;
+            boss.vx = (player.x >= boss.x) ? 195.0f : -195.0f;
+        }
+    } else {
+        boss.x += boss.vx * dt;
+        boss.y = 172.0f - std::sin(clampf(boss.timer / 2.0f, 0.0f, 1.0f) * 3.14159f) * 38.0f;
+        if (boss.x <= arenaMinX) boss.vx = std::fabs(boss.vx);
+        if (boss.x >= arenaMaxX) boss.vx = -std::fabs(boss.vx);
+        if (boss.timer >= 2.2f) {
+            boss.state = 0;
+            boss.timer = 0.0f;
+        }
+    }
+
+    if (aabbOverlap(player.x + 3.0f, player.y + 2.0f, 10.0f, 13.0f, boss.x + 4.0f, boss.y + 4.0f, 26.0f, 26.0f)) {
+        bool stomping = (player.vy > 30.0f) && (player.y + 8.0f <= boss.y + 10.0f);
+        if (player.starTimer > 0.0f || player.dashTimer > 0.0f || stomping) {
+            if (boss.hurtFlash <= 0.0f) {
+                boss.hp--;
+                boss.hurtFlash = 0.32f;
+                assets.playSfx(SfxId::ENEMY_HIT, saveData.sfxVol);
+                triggerShake(0.20f, 4.0f);
+                spawnSparkles(boss.x + 16.0f, boss.y + 16.0f, 14, SDL_Color{220, 150, 255, 255});
+                if (stomping) player.vy = -295.0f;
+                if (boss.hp <= 0) {
+                    boss.alive = false;
+                    score += 3500;
+                    spawnExplosion(boss.x + 16.0f, boss.y + 16.0f, 8);
+                }
+            }
+        } else {
+            hurtPlayer(1, (player.x < boss.x + 16.0f) ? -1.0f : 1.0f);
+        }
+    }
+}
+
 void Game::updateProjectiles(float dt) {
     for (auto& pr : projectiles) {
         if (!pr.active) continue;
@@ -2253,10 +2798,12 @@ void Game::updateProjectiles(float dt) {
             continue;
         }
 
-        if (pr.kind == 0) {
+        if (pr.kind == 0 || pr.kind == 1) {
             pr.vy += 120.0f * dt;
         } else if (pr.kind == 2) {
             pr.vy += 420.0f * dt;
+        } else if (pr.kind == 4) {
+            pr.vy += 200.0f * dt;
         }
 
         pr.x += pr.vx * dt;
@@ -2300,13 +2847,20 @@ void Game::updateProjectiles(float dt) {
             for (auto& e : level.enemies) {
                 if (!e.alive) continue;
                 if (e.kind == EnemyKind::ICICLE_DROP && e.state == 3) continue;
+                if (e.kind == EnemyKind::AMBUSH_IMP && e.state == 0) continue;
                 float ew = isBossEnemy(e.kind) ? 32.0f : ((e.kind == EnemyKind::SNOWFLAKE_FLY) ? 24.0f : 16.0f);
-                float eh = isBossEnemy(e.kind) ? 32.0f : ((e.kind == EnemyKind::SNOWFLAKE_FLY) ? 24.0f : 16.0f);
-                if (aabbOverlap(pr.x, pr.y, 10.0f, 10.0f, e.x, e.y, ew, eh)) {
+                float eh = isBossEnemy(e.kind) ? 32.0f : ((e.kind == EnemyKind::SNOWFLAKE_FLY) ? 24.0f : ((e.kind == EnemyKind::FLAME_JET) ? 32.0f : 16.0f));
+                float eyOff = (e.kind == EnemyKind::FLAME_JET) ? (e.y - 16.0f) : e.y;
+                if (aabbOverlap(pr.x, pr.y, 10.0f, 10.0f, e.x, eyOff, ew, eh)) {
                     pr.active = false;
+                    if (e.kind == EnemyKind::SPIN_SAW || e.kind == EnemyKind::FLAME_JET) {
+                        assets.playSfx(SfxId::MENU_MOVE, saveData.sfxVol);
+                        spawnSparkles(pr.x + 4.0f, pr.y + 4.0f, 6, SDL_Color{255, 225, 110, 255});
+                        break;
+                    }
                     if (e.kind == EnemyKind::ICICLE_DROP) {
                         e.state = 3;
-                        e.timer = 3.0f;
+                        e.timer = 2.6f;
                         e.vy = 0.0f;
                         score += 75;
                         player.bellCharge = std::min(100, player.bellCharge + 10);
@@ -2321,12 +2875,16 @@ void Game::updateProjectiles(float dt) {
                     spawnSparkles(pr.x + 4.0f, pr.y + 4.0f, 8, SDL_Color{200, 245, 255, 255});
                     if (e.hp <= 0) {
                         e.alive = false;
-                        int pts = isBossEnemy(e.kind) ? 2000 : ((e.kind == EnemyKind::BOMB_PRESENT) ? 175 : 150);
+                        int pts = isBossEnemy(e.kind) ? 2500 : ((e.kind == EnemyKind::BOMB_PRESENT) ? 175 :
+                                  ((e.kind == EnemyKind::CRAZY_DOLL || e.kind == EnemyKind::FROST_WRAITH || e.kind == EnemyKind::SPOOKY_GHOST) ? 250 :
+                                  ((e.kind == EnemyKind::EMBER_WHEEL || e.kind == EnemyKind::ELF_GUNNER ||
+                                    e.kind == EnemyKind::FROST_ZOMBIE || e.kind == EnemyKind::NAUGHTY_KID ||
+                                    e.kind == EnemyKind::AMBUSH_IMP) ? 225 : 150)));
                         score += pts;
                         player.bellCharge = std::min(100, player.bellCharge + 15);
                         if (isBossEnemy(e.kind)) {
                             spawnExplosion(e.x + 16.0f, e.y + 16.0f, 6);
-                        } else if (e.kind == EnemyKind::BOMB_PRESENT) {
+                        } else if (e.kind == EnemyKind::BOMB_PRESENT || e.kind == EnemyKind::EMBER_WHEEL) {
                             spawnExplosion(e.x + 8.0f, e.y + 8.0f, 5);
                         } else {
                             spawnSmoke(e.x + 8.0f, e.y + 8.0f, 4);
@@ -2399,7 +2957,7 @@ void Game::updatePickups(float dt) {
                 }
                 spawnSparkles(pk.x + 8.0f, pk.y + 8.0f, 10, SDL_Color{255, 165, 180, 255});
             } else if (pk.kind == PickupKind::STAR) {
-                player.starTimer = 8.0f;
+                player.starTimer = 6.5f;
                 score += 300;
                 assets.playSfx(SfxId::POWERUP, saveData.sfxVol);
                 spawnSparkles(pk.x + 8.0f, pk.y + 8.0f, 16, SDL_Color{255, 245, 90, 255});
@@ -2552,14 +3110,18 @@ void Game::render(SDL_Renderer* r) {
                 drawPanel(r, 24, VIRTUAL_H - 78, VIRTUAL_W - 48, 66, SDL_Color{16, 22, 48, 242}, SDL_Color{245, 205, 85, 255});
                 SDL_Rect pDst{36, VIRTUAL_H - 64, 32, 32};
                 if (dl.speaker == 0) {
-                    SDL_Rect pSrc{0, 64, 16, 16};
-                    SDL_RenderCopy(r, assets.holidaySheet, &pSrc, &pDst);
+                    SDL_Rect pSrc{120, 56, 40, 40};
+                    SDL_Rect sDst{34, VIRTUAL_H - 68, 36, 36};
+                    SDL_RenderCopy(r, assets.santaCute, &pSrc, &sDst);
                 } else if (dl.speaker == 1) {
                     SDL_Rect pSrc{0, 32, 16, 16};
                     SDL_RenderCopy(r, assets.enemiesExtra, &pSrc, &pDst);
                 } else if (dl.speaker == 2) {
                     SDL_Rect pSrc{0, 16, 16, 16};
                     SDL_RenderCopy(r, assets.enemiesExtra, &pSrc, &pDst);
+                } else if (dl.speaker == 4) {
+                    SDL_Rect pSrc{0, 48, 32, 32};
+                    SDL_RenderCopy(r, assets.enemiesNightmare, &pSrc, &pDst);
                 } else {
                     SDL_Rect pSrc{0, 64, 32, 32};
                     SDL_RenderCopy(r, assets.enemySnowflake, &pSrc, &pDst);
@@ -2606,6 +3168,8 @@ void Game::renderBackground(SDL_Renderer* r) {
         SDL_SetRenderDrawColor(r, 56, 46, 86, 255);
         SDL_RenderFillRect(r, nullptr);
         drawTiledBg(r, assets.bgStarrySnow, 160, 144, bgScroll, 0.25f, 0, 302, 272);
+    } else if (level.biome == BiomeId::CITADEL) {
+        drawTiledBg(r, assets.bgCitadel, 480, 272, bgScroll, 0.22f, 0, 480, 272);
     } else {
         drawTiledBg(r, assets.bgAurora, 480, 272, bgScroll, 0.18f, 0, 480, 272);
     }
@@ -2668,6 +3232,22 @@ static SDL_Rect getTileSrcRect(uint8_t vis, float timer, SDL_Texture*& outTex, A
         case VIS_FACTORY_GIRDER_L: return {64, 48, 16, 16};
         case VIS_FACTORY_GIRDER_M: return {80, 48, 16, 16};
         case VIS_FACTORY_GIRDER_R: return {96, 48, 16, 16};
+        case VIS_CITADEL_TOP_L: outTex = a.tilesCitadel; return {0, 0, 16, 16};
+        case VIS_CITADEL_TOP_M: outTex = a.tilesCitadel; return {16, 0, 16, 16};
+        case VIS_CITADEL_TOP_R: outTex = a.tilesCitadel; return {32, 0, 16, 16};
+        case VIS_CITADEL_MID_L: outTex = a.tilesCitadel; return {0, 16, 16, 16};
+        case VIS_CITADEL_MID_M: outTex = a.tilesCitadel; return {16, 16, 16, 16};
+        case VIS_CITADEL_MID_R: outTex = a.tilesCitadel; return {32, 16, 16, 16};
+        case VIS_CITADEL_GIRDER_L: outTex = a.tilesCitadel; return {48, 0, 16, 16};
+        case VIS_CITADEL_GIRDER_M: outTex = a.tilesCitadel; return {64, 0, 16, 16};
+        case VIS_CITADEL_GIRDER_R: outTex = a.tilesCitadel; return {80, 0, 16, 16};
+        case VIS_CITADEL_PILLAR: outTex = a.tilesCitadel; return {96, 0, 16, 16};
+        case VIS_POP_SPIKE: {
+            outTex = a.trapsMore;
+            float ph = std::fmod(timer, 3.0f);
+            int f = (ph < 1.35f) ? 0 : ((ph < 1.85f) ? 1 : ((static_cast<int>(timer * 10.0f) % 2 == 0) ? 2 : 3));
+            return {f * 16, 16, 16, 16};
+        }
         case VIS_SPIKE_ICE: return {112, 48, 16, 16};
         case VIS_SPRING_CANDY: return {128, 48, 16, 16};
         default: return {0, 0, 16, 16};
@@ -2867,7 +3447,12 @@ void Game::renderPlatforms(SDL_Renderer* r) {
         int py = static_cast<int>(mp.y) - oy;
         for (int i = 0; i < mp.widthTiles; ++i) {
             SDL_Rect src;
-            if (level.biome == BiomeId::WORKSHOP) {
+            if (level.biome == BiomeId::CITADEL) {
+                src = (i == 0) ? SDL_Rect{48, 0, 16, 16} : ((i == mp.widthTiles - 1) ? SDL_Rect{80, 0, 16, 16} : SDL_Rect{64, 0, 16, 16});
+                SDL_Rect dst{px + i * TILE_SIZE, py, TILE_SIZE, TILE_SIZE};
+                SDL_RenderCopy(r, assets.tilesCitadel, &src, &dst);
+                continue;
+            } else if (level.biome == BiomeId::WORKSHOP) {
                 src = (i == 0) ? SDL_Rect{64, 48, 16, 16} : ((i == mp.widthTiles - 1) ? SDL_Rect{96, 48, 16, 16} : SDL_Rect{80, 48, 16, 16});
             } else {
                 src = (i == 0) ? SDL_Rect{48, 0, 16, 16} : ((i == mp.widthTiles - 1) ? SDL_Rect{80, 0, 16, 16} : SDL_Rect{64, 0, 16, 16});
@@ -2927,9 +3512,88 @@ void Game::renderEnemies(SDL_Renderer* r) {
             SDL_SetTextureColorMod(assets.enemyPenguin, 255, 120, 120);
             SDL_SetTextureColorMod(assets.enemiesExtra, 255, 120, 120);
             SDL_SetTextureColorMod(assets.toysHazards, 255, 120, 120);
+            SDL_SetTextureColorMod(assets.enemiesMore, 255, 120, 120);
+            SDL_SetTextureColorMod(assets.enemiesNightmare, 255, 120, 120);
+            SDL_SetTextureColorMod(assets.trapsMore, 255, 120, 120);
         }
 
-        if (e.kind == EnemyKind::ICICLE_DROP) {
+        if (e.kind == EnemyKind::SPIN_SAW) {
+            int f = (e.timer > 0.0f) ? 0 : (static_cast<int>(globalTimer * 20.0f) % 4);
+            if (e.timer > 0.0f) SDL_SetTextureAlphaMod(assets.trapsMore, 115);
+            SDL_Rect src{f * 16, 0, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RenderCopy(r, assets.trapsMore, &src, &dst);
+        } else if (e.kind == EnemyKind::FLAME_JET) {
+            int f = getFlameJetFrame(e);
+            if (e.timer > 0.0f) SDL_SetTextureAlphaMod(assets.trapsMore, 115);
+            SDL_Rect src{f * 16, 32, 16, 32};
+            SDL_Rect dst{x, y - 16, 16, 32};
+            SDL_RenderCopy(r, assets.trapsMore, &src, &dst);
+        } else if (e.kind == EnemyKind::EMBER_WHEEL) {
+            int f = static_cast<int>(e.animTime * 14.0f) % 6;
+            SDL_Rect src{f * 16, 0, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing > 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesMore, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::AMBUSH_IMP) {
+            int f = (e.state == 0) ? 0 : (1 + (static_cast<int>(e.animTime * 8.0f) % 5));
+            SDL_Rect src{f * 16, 16, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing > 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesMore, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::ELF_GUNNER) {
+            int f = (e.state == 1) ? (6 + (static_cast<int>(e.animTime * 10.0f) % 2)) : (static_cast<int>(e.animTime * 10.0f) % 6);
+            SDL_Rect src{f * 16, 32, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing > 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesMore, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::FROST_WRAITH) {
+            int f = static_cast<int>(e.animTime * 8.0f) % 4;
+            SDL_SetTextureAlphaMod(assets.enemiesMore, 215);
+            SDL_Rect src{f * 16, 48, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing > 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesMore, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::FROST_ZOMBIE) {
+            int f = (e.state == 1) ? (4 + (static_cast<int>(e.animTime * 10.0f) % 2)) : (static_cast<int>(e.animTime * 7.0f) % 4);
+            SDL_Rect src{f * 16, 0, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing < 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesNightmare, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::NAUGHTY_KID) {
+            int f = (e.state == 1) ? (4 + (static_cast<int>(e.animTime * 10.0f) % 2)) : (static_cast<int>(e.animTime * 9.0f) % 4);
+            SDL_Rect src{f * 16, 16, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing < 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesNightmare, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::CRAZY_DOLL) {
+            int f = (e.state == 1) ? (4 + (static_cast<int>(e.animTime * 14.0f) % 2)) : (static_cast<int>(e.animTime * 11.0f) % 4);
+            SDL_Rect src{f * 16, 32, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing < 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesNightmare, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::SPOOKY_GHOST) {
+            int f = (e.state == 1) ? 3 : (static_cast<int>(e.animTime * 6.0f) % 3);
+            SDL_SetTextureAlphaMod(assets.enemiesNightmare, (e.state == 1) ? 160 : 225);
+            SDL_Rect src{f * 16, 80, 16, 16};
+            SDL_Rect dst{x, y, 16, 16};
+            SDL_RendererFlip flip = (e.facing < 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesNightmare, &src, &dst, 0.0, nullptr, flip);
+        } else if (e.kind == EnemyKind::BOSS_OVERLORD) {
+            int f = static_cast<int>(e.animTime * 7.0f) % 4;
+            SDL_Rect src{f * 32, 48, 32, 32};
+            SDL_Rect dst{x, y, 36, 36};
+            SDL_RendererFlip flip = (e.facing < 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+            SDL_RenderCopyEx(r, assets.enemiesNightmare, &src, &dst, 0.0, nullptr, flip);
+            for (int orb = 0; orb < 4; ++orb) {
+                float ang = e.animTime * 3.8f + orb * 1.5708f;
+                int oxp = x + 11 + static_cast<int>(std::cos(ang) * 25.0f);
+                int oyp = y + 11 + static_cast<int>(std::sin(ang) * 25.0f);
+                SDL_Rect oSrc{64 + ((orb + f) % 4) * 16, 48, 16, 16};
+                SDL_Rect oDst{oxp, oyp, 14, 14};
+                SDL_RenderCopy(r, assets.enemiesMore, &oSrc, &oDst);
+            }
+        } else if (e.kind == EnemyKind::ICICLE_DROP) {
             if (e.state != 3) {
                 int sx = (e.state == 1) ? ((static_cast<int>(globalTimer * 40.0f) % 2) * 2 - 1) : 0;
                 SDL_Rect src{144, 48, 16, 16};
@@ -3038,6 +3702,12 @@ void Game::renderEnemies(SDL_Renderer* r) {
         SDL_SetTextureColorMod(assets.enemyPenguin, 255, 255, 255);
         SDL_SetTextureColorMod(assets.enemiesExtra, 255, 255, 255);
         SDL_SetTextureColorMod(assets.toysHazards, 255, 255, 255);
+        SDL_SetTextureColorMod(assets.enemiesMore, 255, 255, 255);
+        SDL_SetTextureColorMod(assets.enemiesNightmare, 255, 255, 255);
+        SDL_SetTextureColorMod(assets.trapsMore, 255, 255, 255);
+        SDL_SetTextureAlphaMod(assets.enemiesMore, 255);
+        SDL_SetTextureAlphaMod(assets.enemiesNightmare, 255);
+        SDL_SetTextureAlphaMod(assets.trapsMore, 255);
     }
 }
 
@@ -3052,38 +3722,48 @@ void Game::renderPlayer(SDL_Renderer* r) {
     int px = static_cast<int>(player.x) - ox;
     int py = static_cast<int>(player.y) - oy;
 
+    Uint8 mr = 255, mg = 255, mb = 255;
     if (player.starTimer > 0.0f) {
         int colMod = static_cast<int>(globalTimer * 18.0f) % 3;
-        if (colMod == 0) SDL_SetTextureColorMod(assets.holidaySheet, 255, 240, 120);
-        else if (colMod == 1) SDL_SetTextureColorMod(assets.holidaySheet, 140, 245, 255);
-        else SDL_SetTextureColorMod(assets.holidaySheet, 255, 160, 220);
+        if (colMod == 0) { mr = 255; mg = 240; mb = 120; }
+        else if (colMod == 1) { mr = 140; mg = 245; mb = 255; }
+        else { mr = 255; mg = 160; mb = 220; }
     } else if (saveData.selectedSkin == 1) {
-        SDL_SetTextureColorMod(assets.holidaySheet, 255, 228, 115);
+        mr = 255; mg = 228; mb = 115;
     } else if (saveData.selectedSkin == 2) {
-        SDL_SetTextureColorMod(assets.holidaySheet, 145, 235, 255);
+        mr = 145; mg = 235; mb = 255;
     }
 
     if (level.mode == LevelMode::SLEIGH || level.mode == LevelMode::ENDLESS_SLEIGH) {
+        SDL_SetTextureColorMod(assets.holidaySheet, mr, mg, mb);
         int f = static_cast<int>(player.animTimer * 12.0f) % 8;
         int row = f / 4;
         int col = f % 4;
         SDL_Rect src{64 + col * 48, 28 + row * 32, 48, 20};
         SDL_Rect dst{px, py, 48, 20};
         SDL_RenderCopy(r, assets.holidaySheet, &src, &dst);
+        SDL_SetTextureColorMod(assets.holidaySheet, 255, 255, 255);
     } else {
-        int f = 0;
-        if (!player.onGround) {
-            f = 1;
+        SDL_SetTextureColorMod(assets.santaCute, mr, mg, mb);
+        SDL_Rect src{0, 0, 28, 28};
+        if (player.dashTimer > 0.0f) {
+            int f = static_cast<int>(player.animTimer * 14.0f) % 2;
+            src = {(4 + f) * 28, 0, 28, 28};
+        } else if (!player.onGround) {
+            int f = (player.vy < 0.0f) ? (static_cast<int>(player.animTimer * 8.0f) % 2) : (2 + (static_cast<int>(player.animTimer * 8.0f) % 2));
+            src = {f * 28, 56, 28, 28};
         } else if (std::fabs(player.vx) > 8.0f) {
-            f = static_cast<int>(player.animTimer * 12.0f) % 4;
+            int f = static_cast<int>(player.animTimer * 14.0f) % 6;
+            src = {f * 28, 28, 28, 28};
+        } else {
+            int f = static_cast<int>(player.animTimer * 6.0f) % 4;
+            src = {f * 28, 0, 28, 28};
         }
-        SDL_Rect src{f * 16, 64, 16, 16};
-        SDL_Rect dst{px, py, 16, 16};
+        SDL_Rect dst{px - 6, py - 11, 28, 28};
         SDL_RendererFlip flip = (player.facing < 0) ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
-        SDL_RenderCopyEx(r, assets.holidaySheet, &src, &dst, 0.0, nullptr, flip);
+        SDL_RenderCopyEx(r, assets.santaCute, &src, &dst, 0.0, nullptr, flip);
+        SDL_SetTextureColorMod(assets.santaCute, 255, 255, 255);
     }
-
-    SDL_SetTextureColorMod(assets.holidaySheet, 255, 255, 255);
 }
 
 void Game::renderProjectiles(SDL_Renderer* r) {
@@ -3101,7 +3781,9 @@ void Game::renderProjectiles(SDL_Renderer* r) {
             int f = static_cast<int>(globalTimer * 14.0f) % 4;
             SDL_Rect src{f * 16, 0, 16, 16};
             SDL_Rect dst{x, y, 12, 12};
-            if (!pr.fromPlayer) SDL_SetTextureColorMod(assets.snowballTex, 130, 215, 255);
+            if (pr.kind == 3) SDL_SetTextureColorMod(assets.snowballTex, 210, 125, 255);
+            else if (pr.kind == 4) SDL_SetTextureColorMod(assets.snowballTex, 255, 115, 55);
+            else if (!pr.fromPlayer) SDL_SetTextureColorMod(assets.snowballTex, 130, 215, 255);
             SDL_RenderCopy(r, assets.snowballTex, &src, &dst);
             SDL_SetTextureColorMod(assets.snowballTex, 255, 255, 255);
         }
@@ -3158,10 +3840,10 @@ void Game::renderHUD(SDL_Renderer* r) {
     SDL_Rect bar{0, 0, VIRTUAL_W, 24};
     SDL_RenderFillRect(r, &bar);
 
-    SDL_Rect lifeSrc{0, 64, 16, 16};
-    SDL_Rect lifeDst{4, 4, 14, 14};
-    SDL_RenderCopy(r, assets.holidaySheet, &lifeSrc, &lifeDst);
-    assets.drawText(r, 0, "x" + std::to_string(player.lives), 19, 7, SDL_Color{255, 235, 110, 255}, false, true);
+    SDL_Rect lifeSrc{120, 56, 40, 40};
+    SDL_Rect lifeDst{4, 3, 16, 16};
+    SDL_RenderCopy(r, assets.santaCute, &lifeSrc, &lifeDst);
+    assets.drawText(r, 0, "x" + std::to_string(player.lives), 21, 7, SDL_Color{255, 235, 110, 255}, false, true);
 
     for (int i = 0; i < player.maxHp; ++i) {
         SDL_Rect src{0, 16, 16, 16};
@@ -3221,7 +3903,8 @@ void Game::renderHUD(SDL_Renderer* r) {
         SDL_Color cCol = (static_cast<int>(globalTimer * 12.0f) % 2 == 0) ? SDL_Color{255, 235, 95, 255} : SDL_Color{255, 165, 210, 255};
         assets.drawText(r, 0, "COMBO x" + std::to_string(comboCount) + "!", VIRTUAL_W - 96, 28, cCol, false, true);
     } else if (std::fabs(windStrength) > 16.0f) {
-        assets.drawText(r, 0, "BLIZZARD GUST!", VIRTUAL_W - 96, 28, SDL_Color{150, 225, 255, 255}, false, true);
+        const char* gustTxt = (windStrength > 0.0f) ? ">> WIND GUST >>" : "<< WIND GUST <<";
+        assets.drawText(r, 0, gustTxt, VIRTUAL_W - 108, 28, SDL_Color{150, 225, 255, 255}, false, true);
     }
 
     if (player.cocoaReserve > 0) {
@@ -3248,8 +3931,9 @@ void Game::renderHUD(SDL_Renderer* r) {
 
     for (const auto& e : level.enemies) {
         if (isBossEnemy(e.kind) && e.alive) {
-            const char* bossName = (e.kind == EnemyKind::BOSS_MECH) ? "FROSTBOT TITAN" :
-                                   ((e.kind == EnemyKind::BOSS_SKY_WYVERN) ? "BLIZZARD WYVERN" : "EMPEROR BLIZZARD");
+            const char* bossName = (e.kind == EnemyKind::BOSS_OVERLORD) ? "POLAR OVERLORD" :
+                                   ((e.kind == EnemyKind::BOSS_MECH) ? ((level.id == 19) ? "CLOCKWORK KRAMPUS" : "FROSTBOT TITAN") :
+                                   ((e.kind == EnemyKind::BOSS_SKY_WYVERN) ? "BLIZZARD WYVERN" : "EMPEROR BLIZZARD"));
             assets.drawText(r, 0, bossName, VIRTUAL_W / 2, VIRTUAL_H - 22, SDL_Color{160, 235, 255, 255}, true, true);
             int bw = 160;
             int bx = (VIRTUAL_W - bw) / 2;
@@ -3298,11 +3982,11 @@ void Game::renderTitle(SDL_Renderer* r) {
     SDL_RenderCopy(r, assets.holidaySheet, &trSrc, &trDst1);
     SDL_RenderCopy(r, assets.holidaySheet, &trSrc, &trDst2);
 
-    int santaX = static_cast<int>(std::fmod(globalTimer * 52.0f, VIRTUAL_W + 32.0f)) - 16;
-    int saF = static_cast<int>(globalTimer * 10.0f) % 4;
-    SDL_Rect saSrc{saF * 16, 64, 16, 16};
-    SDL_Rect saDst{santaX, VIRTUAL_H - 48, 16, 16};
-    SDL_RenderCopy(r, assets.holidaySheet, &saSrc, &saDst);
+    int santaX = static_cast<int>(std::fmod(globalTimer * 56.0f, VIRTUAL_W + 40.0f)) - 28;
+    int saF = static_cast<int>(globalTimer * 12.0f) % 6;
+    SDL_Rect saSrc{saF * 28, 28, 28, 28};
+    SDL_Rect saDst{santaX, VIRTUAL_H - 59, 28, 28};
+    SDL_RenderCopy(r, assets.santaCute, &saSrc, &saDst);
 
     drawPanel(r, 64, 48, 352, 54, SDL_Color{148, 22, 36, 228}, SDL_Color{245, 205, 85, 255});
     assets.drawText(r, 2, "SANTA'S", VIRTUAL_W / 2, 56, SDL_Color{255, 232, 95, 255}, true, true);
@@ -3330,6 +4014,7 @@ void Game::renderTitle(SDL_Renderer* r) {
         assets.drawText(r, 0, items[i], VIRTUAL_W / 2 + 4, iy, col, true, true);
     }
 
+    assets.drawText(r, 0, "v1.01", VIRTUAL_W - 48, 8, SDL_Color{170, 235, 255, 255}, false, true);
     assets.drawText(r, 0, "X: JUMP/SELECT  []: SNOWBALL  O: DASH  L/R: NOVA", VIRTUAL_W / 2, VIRTUAL_H - 13, SDL_Color{230, 240, 255, 255}, true, true);
 }
 
@@ -3337,13 +4022,16 @@ void Game::renderLevelSelect(SDL_Renderer* r) {
     drawTiledBg(r, assets.parallaxSky, 320, 180, globalTimer * 10.0f, 1.0f, 0, 480, 272);
     renderSnow(r);
 
-    int page = (levelSelectCursor < 8) ? 0 : 1;
-    assets.drawText(r, 2, page == 0 ? "SELECT STAGE (1/2)" : "SELECT STAGE (2/2)", VIRTUAL_W / 2, 10, SDL_Color{255, 230, 95, 255}, true, true);
+    int page = levelSelectCursor / 8;
+    const char* pageTitles[3] = {"SELECT STAGE (1/3)", "SELECT STAGE (2/3)", "SELECT STAGE (3/3)"};
+    assets.drawText(r, 2, pageTitles[page], VIRTUAL_W / 2, 10, SDL_Color{255, 230, 95, 255}, true, true);
 
     drawPanel(r, 16, 34, 448, 206, SDL_Color{18, 24, 52, 230}, SDL_Color{235, 195, 80, 255});
 
-    assets.drawText(r, 0, page == 0 ? "WORLD 1: ROOFTOPS" : "WORLD 3: ICE PALACE", 131, 40, SDL_Color{165, 230, 255, 255}, true, true);
-    assets.drawText(r, 0, page == 0 ? "WORLD 2: ALPINE VILLAGE" : "WORLD 4: WORKSHOP", 349, 40, SDL_Color{165, 230, 255, 255}, true, true);
+    const char* colLeftTitle[3] = {"WORLD 1: ROOFTOPS", "WORLD 3: ICE PALACE", "WORLD 5: STARLIGHT MINES"};
+    const char* colRightTitle[3] = {"WORLD 2: ALPINE VILLAGE", "WORLD 4: WORKSHOP", "WORLD 6: POLAR CITADEL"};
+    assets.drawText(r, 0, colLeftTitle[page], 131, 40, SDL_Color{165, 230, 255, 255}, true, true);
+    assets.drawText(r, 0, colRightTitle[page], 349, 40, SDL_Color{165, 230, 255, 255}, true, true);
 
     static const char* names[NUM_LEVELS] = {
         "1-1 Frosty Rooftops",
@@ -3361,11 +4049,19 @@ void Game::renderLevelSelect(SDL_Renderer* r) {
         "4-1 Toy Workshop",
         "4-2 Factory Sleigh",
         "4-3 Blizzard Sleigh",
-        "4-4 Frost Showdown"
+        "4-4 Frost Showdown",
+        "5-1 Starlit Mines",
+        "5-2 Clockwork Gauntlet",
+        "5-3 Meteor Sleigh",
+        "5-4 Clockwork Krampus",
+        "6-1 Frozen Ruins",
+        "6-2 Skyward Spire II",
+        "6-3 Warp Storm Sleigh",
+        "6-4 Crown of Winter"
     };
 
-    int startIdx = (page == 0) ? 0 : 8;
-    int endIdx = (page == 0) ? 8 : NUM_LEVELS;
+    int startIdx = page * 8;
+    int endIdx = std::min(NUM_LEVELS, startIdx + 8);
     int leftLimit = (page == 0) ? 3 : 4;
 
     for (int i = startIdx; i < endIdx; ++i) {
@@ -3416,7 +4112,7 @@ void Game::renderAchievements(SDL_Renderer* r) {
     for (int i = 0; i < NUM_ACHIEVEMENTS; ++i) {
         if ((saveData.achievementsMask & (1u << i)) != 0) unlockedCount++;
     }
-    std::string topStats = "BADGES: " + std::to_string(unlockedCount) + "/10   ENDLESS BEST: " +
+    std::string topStats = "BADGES: " + std::to_string(unlockedCount) + "/12   ENDLESS BEST: " +
                            std::to_string(saveData.endlessBestDist) + "m (" + std::to_string(saveData.endlessBestScore) + ")";
     assets.drawText(r, 0, topStats, VIRTUAL_W / 2, 41, SDL_Color{165, 235, 255, 255}, true, true);
 
@@ -3430,45 +4126,49 @@ void Game::renderAchievements(SDL_Renderer* r) {
         "UNTOUCHABLE",
         "COMBO MASTER",
         "ENDLESS MARATHON",
-        "STAR COLLECTOR"
+        "STAR COLLECTOR",
+        "OVERLORD BANE",
+        "CITADEL CONQUEROR"
     };
     static const char* achDescs[NUM_ACHIEVEMENTS] = {
         "Clear Stage 1-1",
         "Light 30 chimneys",
-        "Clear all 5 Sleighs",
+        "Clear all 7 Sleighs",
         "Beat Frostbot Titan",
         "Beat Blizzard Wyvern",
         "Beat Emperor Blizzard",
         "Boss with 0 damage",
         "Reach 10x Combo",
         "800m Endless Sleigh",
-        "Collect 40+ Stars"
+        "Collect 55+ Stars",
+        "Beat Clockwork Krampus",
+        "Beat Polar Overlord"
     };
 
     for (int i = 0; i < NUM_ACHIEVEMENTS; ++i) {
-        int col = i / 5;
-        int row = i % 5;
+        int col = i / 6;
+        int row = i % 6;
         int x = 24 + col * 220;
-        int y = 55 + row * 36;
+        int y = 53 + row * 30;
         bool has = (saveData.achievementsMask & (1u << i)) != 0;
 
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(r, has ? 48 : 26, has ? 64 : 32, has ? 96 : 58, 220);
-        SDL_Rect box{x, y, 212, 32};
+        SDL_Rect box{x, y, 212, 27};
         SDL_RenderFillRect(r, &box);
         SDL_SetRenderDrawColor(r, has ? 255 : 95, has ? 215 : 115, has ? 85 : 150, 255);
         SDL_RenderDrawRect(r, &box);
 
         SDL_Rect tSrc{48, 0, 16, 16};
-        SDL_Rect tDst{x + 5, y + 8, 16, 16};
+        SDL_Rect tDst{x + 5, y + 6, 16, 16};
         if (!has) SDL_SetTextureAlphaMod(assets.powerupsExtra, 55);
         SDL_RenderCopy(r, assets.powerupsExtra, &tSrc, &tDst);
         SDL_SetTextureAlphaMod(assets.powerupsExtra, 255);
 
         SDL_Color c1 = has ? SDL_Color{255, 235, 100, 255} : SDL_Color{150, 160, 180, 255};
         SDL_Color c2 = has ? SDL_Color{225, 240, 255, 255} : SDL_Color{110, 120, 145, 255};
-        assets.drawText(r, 0, achTitles[i], x + 26, y + 5, c1, false, true);
-        assets.drawText(r, 0, achDescs[i], x + 26, y + 18, c2, false, true);
+        assets.drawText(r, 0, achTitles[i], x + 26, y + 4, c1, false, true);
+        assets.drawText(r, 0, achDescs[i], x + 26, y + 15, c2, false, true);
     }
 
     assets.drawText(r, 0, "TOTAL STARS: " + std::to_string(getTotalStars()) + " / " + std::to_string(NUM_LEVELS * 3) + "   PRESS X OR O TO RETURN",
@@ -3507,7 +4207,7 @@ void Game::renderCredits(SDL_Renderer* r) {
     assets.drawText(r, 2, "CREDITS & ASSETS", VIRTUAL_W / 2, 30, SDL_Color{255, 230, 95, 255}, true, true);
 
     const char* lines[] = {
-        "Santa's Starlight Dash - PS Vita",
+        "Santa's Starlight Dash v1.01 - PS Vita",
         "Created by TheHeroGac",
         "Built with SDL2 & VitaSDK",
         "Special thanks to all VitaSDK developers!",

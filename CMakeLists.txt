@@ -17,7 +17,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(VITA_APP_NAME "Santa's Starlight Dash")
 set(VITA_TITLEID "SNTA00001")
-set(VITA_VERSION "01.00")
+set(VITA_VERSION "01.01")
 
 add_executable(${PROJECT_NAME}
   src/main.cpp

@@ -58,6 +58,12 @@ bool AssetManager::loadAll(SDL_Renderer* renderer) {
     enemiesExtra = loadTex(renderer, "gfx/enemies_extra.png");
     powerupsExtra = loadTex(renderer, "gfx/powerups_extra.png");
     toysHazards = loadTex(renderer, "gfx/toys_hazards.png");
+    santaCute = loadTex(renderer, "gfx/santa_cute.png");
+    enemiesMore = loadTex(renderer, "gfx/enemies_more.png");
+    enemiesNightmare = loadTex(renderer, "gfx/enemies_nightmare.png");
+    trapsMore = loadTex(renderer, "gfx/traps_more.png");
+    tilesCitadel = loadTex(renderer, "gfx/tiles_citadel.png");
+    bgCitadel = loadTex(renderer, "gfx/bg_citadel.png");
     snowballTex = loadTex(renderer, "gfx/snowball.png");
     uiParchment = loadTex(renderer, "gfx/ui_parchment.png");
     parallaxSky = loadTex(renderer, "gfx/parallax_sky.png");
@@ -93,7 +99,7 @@ bool AssetManager::loadAll(SDL_Renderer* renderer) {
     bgm[static_cast<size_t>(BgmId::WORKSHOP)] = loadBgm("audio/bgm_workshop.ogg");
     bgm[static_cast<size_t>(BgmId::FINALE)] = loadBgm("audio/bgm_finale.ogg");
 
-    return holidaySheet != nullptr && tilesBiomes != nullptr && fontSmall != nullptr;
+    return holidaySheet != nullptr && tilesBiomes != nullptr && santaCute != nullptr && fontSmall != nullptr;
 }
 
 void AssetManager::unloadAll() {
@@ -106,8 +112,9 @@ void AssetManager::unloadAll() {
 
     SDL_Texture* texList[] = {
         holidaySheet, extraHoliday, tilesBiomes, enemyPenguin,
-        enemySnowflake, enemySnowman, enemiesExtra, powerupsExtra, toysHazards, snowballTex, uiParchment,
-        parallaxSky, parallaxCity, parallaxHouses, bgMountains,
+        enemySnowflake, enemySnowman, enemiesExtra, powerupsExtra, toysHazards,
+        santaCute, enemiesMore, enemiesNightmare, trapsMore, tilesCitadel, bgCitadel,
+        snowballTex, uiParchment, parallaxSky, parallaxCity, parallaxHouses, bgMountains,
         bgStarrySnow, bgAurora
     };
     for (SDL_Texture* t : texList) {

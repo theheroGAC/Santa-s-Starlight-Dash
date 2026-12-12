@@ -103,6 +103,12 @@ private:
     int getTotalStars() const;
     bool isSkinUnlocked(int skinId) const;
     bool isBossEnemy(EnemyKind k) const;
+    bool isBossStage(int id) const;
+    bool isPopSpikeActive() const;
+    int getPopSpikeFrame() const;
+    bool isFlameJetActive(const EnemyObj& e) const;
+    int getFlameJetFrame(const EnemyObj& e) const;
+    float getDifficultyScale() const;
     void spawnSparkles(float x, float y, int count, SDL_Color col);
     void spawnExplosion(float x, float y, int count);
     void spawnSmoke(float x, float y, int count);
@@ -130,6 +136,7 @@ private:
     void updateEnemies(float dt);
     void updateBoss(EnemyObj& boss, float dt);
     void updateAerialBoss(EnemyObj& boss, float dt);
+    void updateOverlordBoss(EnemyObj& boss, float dt);
     void updateProjectiles(float dt);
     void updatePickups(float dt);
     void updateChimneys(float dt);
