@@ -8,8 +8,9 @@
 constexpr int VIRTUAL_W = 480;
 constexpr int VIRTUAL_H = 272;
 constexpr int TILE_SIZE = 16;
-constexpr int NUM_LEVELS = 24;
+constexpr int NUM_LEVELS = 32;
 constexpr int NUM_ACHIEVEMENTS = 12;
+constexpr int CURRENT_GAME_VERSION = 102;
 
 enum class GameState {
     TITLE,
@@ -37,7 +38,9 @@ enum class BiomeId {
     VILLAGE,
     ICE,
     WORKSHOP,
-    CITADEL
+    CITADEL,
+    WONDERLAND,
+    OBSIDIAN
 };
 
 enum TileKind : uint8_t {
@@ -99,6 +102,34 @@ enum TileVisual : uint8_t {
     VIS_CITADEL_GIRDER_M,
     VIS_CITADEL_GIRDER_R,
     VIS_CITADEL_PILLAR,
+    VIS_WONDER_COBBLE_TOP,
+    VIS_WONDER_COBBLE_MID,
+    VIS_WONDER_BRICK_TOP,
+    VIS_WONDER_BRICK_MID,
+    VIS_WONDER_BRIDGE_L,
+    VIS_WONDER_BRIDGE_M,
+    VIS_WONDER_BRIDGE_R,
+    VIS_WONDER_ICE_TOP,
+    VIS_WONDER_ICE_CRACK,
+    VIS_WONDER_CONV_R,
+    VIS_WONDER_CONV_L,
+    VIS_WONDER_GEAR_TOP,
+    VIS_WONDER_GEAR_MID,
+    VIS_OBS_ROCK_TOP,
+    VIS_OBS_ROCK_MID,
+    VIS_OBS_GOLD_TOP,
+    VIS_OBS_GOLD_MID,
+    VIS_OBS_CONV_R,
+    VIS_OBS_CONV_L,
+    VIS_OBS_BRICK_TOP,
+    VIS_OBS_BRICK_MID,
+    VIS_OBS_RUNE,
+    VIS_OBS_SCAFFOLD,
+    VIS_OBS_ISLAND_L,
+    VIS_OBS_ISLAND_M,
+    VIS_OBS_ISLAND_R,
+    VIS_OBS_SPIKE,
+    VIS_OBS_ICICLE,
     VIS_POP_SPIKE,
     VIS_SPIKE_ICE,
     VIS_SPRING_CANDY,
@@ -128,7 +159,22 @@ enum class DecorKind : uint8_t {
     STRING_LIGHTS,
     FIREPLACE,
     SNOW_BUSH,
-    MERRY_SIGN
+    MERRY_SIGN,
+    WONDER_FENCE,
+    WONDER_LANTERN,
+    WONDER_LIGHTS,
+    WONDER_CRATE,
+    WONDER_STOCKING,
+    WONDER_SIGN,
+    WONDER_SNOWMAN,
+    OBS_BATTLEMENT,
+    OBS_GATE,
+    OBS_LANTERN,
+    OBS_CHAIN,
+    OBS_LADDER,
+    OBS_CRATES,
+    OBS_CRYSTAL,
+    OBS_STAR
 };
 
 enum class EnemyKind : uint8_t {
@@ -156,7 +202,11 @@ enum class EnemyKind : uint8_t {
     NAUGHTY_KID,
     CRAZY_DOLL,
     BOSS_OVERLORD,
-    SPOOKY_GHOST
+    SPOOKY_GHOST,
+    ELF_COMMANDO,
+    ICE_MAGE,
+    SNOW_GOBLIN,
+    CLOWN_BOX
 };
 
 enum class PickupKind : uint8_t {
@@ -353,6 +403,7 @@ struct PlayerState {
     float magnetTimer = 0.0f;
     float tripleTimer = 0.0f;
     int bellCharge = 0;
+    int shieldHits = 0;
     float animTimer = 0.0f;
     int hp = 4;
     int maxHp = 4;
@@ -401,7 +452,7 @@ struct LevelProgress {
 };
 
 struct SaveData {
-    int magic = 0x534E5434;
+    int magic = 0x534E5437;
     int musicVol = 80;
     int sfxVol = 96;
     int selectedSkin = 0;
@@ -409,5 +460,6 @@ struct SaveData {
     int endlessBestDist = 0;
     int totalChimneysLifetime = 0;
     uint32_t achievementsMask = 0;
+    int lastSeenVersion = 0;
     LevelProgress levels[NUM_LEVELS];
 };

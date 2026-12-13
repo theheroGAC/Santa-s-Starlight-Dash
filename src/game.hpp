@@ -3,6 +3,7 @@
 #include "assets.hpp"
 #include "types.hpp"
 #include <SDL.h>
+#include <atomic>
 #include <vector>
 
 class Game {
@@ -87,8 +88,29 @@ private:
     bool menuLeftPressed = false;
     bool menuRightPressed = false;
     bool quitRequested = false;
+    bool infiniteLives = false;
+    int secretComboStep = 0;
+    float secretComboTimer = 0.0f;
+    float secretComboTotalTimer = 0.0f;
+    bool versionNoticeOpen = false;
+    int upgradedFromVersion = 0;
+    float statusBannerTimer = 0.0f;
+    std::string statusBannerText;
+    SDL_Color statusBannerColor{120, 245, 255, 255};
+    SDL_Thread* updateThread = nullptr;
+    SDL_mutex* updateMutex = nullptr;
+    std::atomic<int> onlineCheckState{0};
+    std::atomic<bool> updateCancelRequested{false};
+    int activeHttpReqId = 0;
+    int onlineRemoteVersion = 0;
+    std::string onlineRemoteTag;
+    bool onlineUpdateNotified = false;
 
     void pollInput();
+    void startOnlineUpdateCheck();
+    static int SDLCALL onlineUpdateWorker(void* userdata);
+    void runOnlineUpdateCheck();
+    void updateSecretCombo(float dt);
     void loadSave();
     void writeSave();
     void startLevel(int idx);
@@ -100,6 +122,7 @@ private:
     void triggerBellNova();
     void triggerBossDialogue(int levelIdx, bool victory);
     void unlockAchievement(int bitIdx, const char* titleText);
+    void snapIciclesToCeiling();
     int getTotalStars() const;
     bool isSkinUnlocked(int skinId) const;
     bool isBossEnemy(EnemyKind k) const;
@@ -135,6 +158,10 @@ private:
     void updateCrumbles(float dt);
     void updateEnemies(float dt);
     void updateBoss(EnemyObj& boss, float dt);
+    void updateMechTitanBoss(EnemyObj& boss, float dt);
+    void updateKrampusBoss(EnemyObj& boss, float dt);
+    void updateArchBlizzardBoss(EnemyObj& boss, float dt);
+    void updateWonderBoss(EnemyObj& boss, float dt);
     void updateAerialBoss(EnemyObj& boss, float dt);
     void updateOverlordBoss(EnemyObj& boss, float dt);
     void updateProjectiles(float dt);
@@ -168,6 +195,7 @@ private:
     void renderAchievements(SDL_Renderer* r);
     void renderOptions(SDL_Renderer* r);
     void renderCredits(SDL_Renderer* r);
+    void renderVersionNotice(SDL_Renderer* r);
     void renderLevelIntro(SDL_Renderer* r);
     void renderPaused(SDL_Renderer* r);
     void renderLevelClear(SDL_Renderer* r);

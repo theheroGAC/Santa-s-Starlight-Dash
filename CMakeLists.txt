@@ -17,7 +17,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(VITA_APP_NAME "Santa's Starlight Dash")
 set(VITA_TITLEID "SNTA00001")
-set(VITA_VERSION "01.01")
+set(VITA_VERSION "01.02")
 
 add_executable(${PROJECT_NAME}
   src/main.cpp
@@ -67,6 +67,10 @@ target_link_libraries(${PROJECT_NAME}
   SceProcessmgr_stub
   SceAppMgr_stub
   SceAppUtil_stub
+  SceHttp_stub
+  SceSsl_stub
+  SceNetCtl_stub
+  SceNet_stub
   pthread
   m
   stdc++

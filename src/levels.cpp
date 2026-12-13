@@ -113,6 +113,62 @@ void addWorkshopBlock(LevelDef& lvl, int x, int y, int w, int h, uint8_t topVis,
     }
 }
 
+void addWonderBlock(LevelDef& lvl, int x, int y, int w, int h, uint8_t topVis, uint8_t bodyVis, bool slippery = false) {
+    uint8_t sol = slippery ? TILE_ICE_SLIP : TILE_SOLID;
+    for (int j = 0; j < h; ++j) {
+        for (int i = 0; i < w; ++i) {
+            setTile(lvl, x + i, y + j, sol, j == 0 ? topVis : bodyVis);
+        }
+    }
+}
+
+void addWonderBridge(LevelDef& lvl, int x, int y, int w) {
+    for (int i = 0; i < w; ++i) {
+        uint8_t v = VIS_WONDER_BRIDGE_M;
+        if (i == 0) v = VIS_WONDER_BRIDGE_L;
+        else if (i == w - 1) v = VIS_WONDER_BRIDGE_R;
+        setTile(lvl, x + i, y, TILE_ONEWAY, v);
+    }
+}
+
+void addWonderConveyor(LevelDef& lvl, int x, int y, int w, bool rightDir) {
+    for (int i = 0; i < w; ++i) {
+        setTile(lvl, x + i, y, rightDir ? TILE_CONVEYOR_R : TILE_CONVEYOR_L,
+                rightDir ? VIS_WONDER_CONV_R : VIS_WONDER_CONV_L);
+    }
+}
+
+void addObsBlock(LevelDef& lvl, int x, int y, int w, int h, uint8_t topVis, uint8_t bodyVis, bool slippery = false) {
+    uint8_t sol = slippery ? TILE_ICE_SLIP : TILE_SOLID;
+    for (int j = 0; j < h; ++j) {
+        for (int i = 0; i < w; ++i) {
+            setTile(lvl, x + i, y + j, sol, j == 0 ? topVis : bodyVis);
+        }
+    }
+}
+
+void addObsBridge(LevelDef& lvl, int x, int y, int w) {
+    for (int i = 0; i < w; ++i) {
+        uint8_t v = VIS_OBS_ISLAND_M;
+        if (i == 0) v = VIS_OBS_ISLAND_L;
+        else if (i == w - 1) v = VIS_OBS_ISLAND_R;
+        setTile(lvl, x + i, y, TILE_ONEWAY, v);
+    }
+}
+
+void addObsConveyor(LevelDef& lvl, int x, int y, int w, bool rightDir) {
+    for (int i = 0; i < w; ++i) {
+        setTile(lvl, x + i, y, rightDir ? TILE_CONVEYOR_R : TILE_CONVEYOR_L,
+                rightDir ? VIS_OBS_CONV_R : VIS_OBS_CONV_L);
+    }
+}
+
+void addObsSpikes(LevelDef& lvl, int x, int y, int w) {
+    for (int i = 0; i < w; ++i) {
+        setTile(lvl, x + i, y, TILE_SPIKE, VIS_OBS_SPIKE);
+    }
+}
+
 void addChimney(LevelDef& lvl, int x, int topY, int baseH) {
     for (int j = 0; j < baseH; ++j) {
         uint8_t v = (j == 0) ? VIS_CHIMNEY_TOP : VIS_CHIMNEY_DARK;
@@ -208,6 +264,26 @@ void addPresentLine(LevelDef& lvl, int tx, int ty, int count, int stepX = 2, int
     }
 }
 
+void addAirPresentLine(LevelDef& lvl, int tx, int ty, int count, int stepX = 2, int startColor = 0) {
+    for (int i = 0; i < count; ++i) {
+        int px = tx + i * stepX;
+        int py = ty;
+        if (px >= 0 && px < lvl.width && py >= 0 && py < lvl.height && lvl.solid[py * lvl.width + px] != TILE_EMPTY) {
+            for (int off = 1; off <= 8; ++off) {
+                if (py - off >= 3 && lvl.solid[(py - off) * lvl.width + px] == TILE_EMPTY) {
+                    py = py - off;
+                    break;
+                }
+                if (py + off <= 12 && lvl.solid[(py + off) * lvl.width + px] == TILE_EMPTY) {
+                    py = py + off;
+                    break;
+                }
+            }
+        }
+        addPresent(lvl, px, py, startColor + i);
+    }
+}
+
 void addPresentArc(LevelDef& lvl, int tx, int ty, int count, int heightTiles) {
     for (int i = 0; i < count; ++i) {
         int dy = (i == 0 || i == count - 1) ? 0 : -heightTiles;
@@ -239,17 +315,19 @@ void addEnemy(LevelDef& lvl, EnemyKind kind, int tx, int ty, int minTx, int maxT
     e.vx = (kind == EnemyKind::SNOWFLAKE_FLY || kind == EnemyKind::FROST_WRAITH || kind == EnemyKind::SPOOKY_GHOST) ? -34.0f : -38.0f;
     e.vy = 0.0f;
     int hpVal = 1;
-    if (kind == EnemyKind::BOSS_BLIZZARD) hpVal = 24;
-    else if (kind == EnemyKind::BOSS_MECH) hpVal = (lvl.id >= 16) ? 28 : 22;
+    if (kind == EnemyKind::BOSS_BLIZZARD) hpVal = (lvl.id >= 27) ? 32 : ((lvl.id >= 23) ? 28 : 24);
+    else if (kind == EnemyKind::BOSS_MECH) hpVal = (lvl.id >= 19) ? 28 : 22;
     else if (kind == EnemyKind::BOSS_SKY_WYVERN) hpVal = 24;
-    else if (kind == EnemyKind::BOSS_OVERLORD) hpVal = 32;
+    else if (kind == EnemyKind::BOSS_OVERLORD) hpVal = 34;
     else if (kind == EnemyKind::SPIN_SAW || kind == EnemyKind::FLAME_JET) hpVal = 99;
     else if (kind == EnemyKind::TOY_BOT_RED || kind == EnemyKind::TOY_BOT_BLUE ||
-             kind == EnemyKind::ELF_GUNNER || kind == EnemyKind::FROST_ZOMBIE) hpVal = (lvl.id >= 14) ? 3 : 2;
+             kind == EnemyKind::ELF_GUNNER || kind == EnemyKind::FROST_ZOMBIE ||
+             kind == EnemyKind::ELF_COMMANDO || kind == EnemyKind::ICE_MAGE) hpVal = (lvl.id >= 14) ? 3 : 2;
     else if (kind == EnemyKind::SNOWMAN_THROW || kind == EnemyKind::SNOWFLAKE_FLY ||
              kind == EnemyKind::EMBER_WHEEL || kind == EnemyKind::AMBUSH_IMP ||
              kind == EnemyKind::FROST_WRAITH || kind == EnemyKind::CRAZY_DOLL ||
-             kind == EnemyKind::SPOOKY_GHOST) hpVal = 2;
+             kind == EnemyKind::SPOOKY_GHOST || kind == EnemyKind::SNOW_GOBLIN ||
+             kind == EnemyKind::CLOWN_BOX) hpVal = 2;
     else if (kind == EnemyKind::NAUGHTY_KID) hpVal = (lvl.id >= 10) ? 2 : 1;
     e.hp = hpVal;
     e.maxHp = e.hp;
@@ -635,66 +713,65 @@ LevelDef makeLevel6() {
     lvl.id = 5;
     lvl.worldName = "WORLD 2: ALPINE VILLAGE";
     lvl.levelName = "2-3 GLACIER RUN";
-    lvl.subtitle = "Slippery ice, frost wraiths & flame vents!";
-    lvl.biome = BiomeId::VILLAGE;
+    lvl.subtitle = "Split ice valley! Watch snow goblins & shifting lifts!";
+    lvl.biome = BiomeId::ICE;
     lvl.mode = LevelMode::PLATFORM;
     lvl.bgm = BgmId::ROOFTOPS;
-    initEmpty(lvl, 185, 24);
+    initEmpty(lvl, 192, 24);
 
-    addSnowBlock(lvl, 0, 17, 22, 7);
-    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 12, 16, 7, 16);
-    addEnemy(lvl, EnemyKind::JACK_TOY, 18, 16, 14, 21);
-    addDecor(lvl, DecorKind::TREE_SNOW_PINE, 4, 14);
-    addIceBlock(lvl, 22, 17, 16, 7, true);
-    addPresentLine(lvl, 24, 15, 4, 2, 0);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 29, 16, 23, 35);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 36, 16, 36, 36);
+    addIceBlock(lvl, 0, 17, 26, 7, true);
+    addDecor(lvl, DecorKind::TREE_FROST_PINE, 4, 15);
+    addEnemy(lvl, EnemyKind::PENGUIN_SLIDE, 11, 16, 6, 17);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 20, 16, 16, 24);
+    addPresentLine(lvl, 8, 15, 4, 2, 0);
 
-    addMovingPlatform(lvl, 41, 16, 51, 13, 4, 50.0f);
-    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 46, 9, 39, 53);
-    addPresent(lvl, 46, 12, 3);
+    addIceBlock(lvl, 28, 18, 34, 6, true);
+    addSpikes(lvl, 35, 17, 3);
+    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 42, 17, 39, 46);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 49, 17, 49, 49);
+    addChimney(lvl, 56, 15, 3);
+    addSpring(lvl, 30, 17);
+    addSnowBridge(lvl, 34, 11, 16);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 41, 10, 35, 47);
+    addPresentLine(lvl, 36, 9, 4, 2, 2);
+    addPickup(lvl, PickupKind::STAR, 48, 9);
 
-    addIceBlock(lvl, 54, 14, 24, 10, true);
-    addChimney(lvl, 58, 11, 3);
-    addSnowBridge(lvl, 62, 8, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 63, 9, 63, 63);
-    addSpikes(lvl, 64, 13, 2);
-    addPopSpikes(lvl, 66, 13, 2);
-    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 70, 13, 68, 74);
-    addEnemy(lvl, EnemyKind::FROST_WRAITH, 70, 10, 62, 76);
-    addSpring(lvl, 75, 13);
+    addMovingPlatform(lvl, 65, 16, 74, 13, 4, 52.0f);
+    addMovingPlatform(lvl, 78, 13, 87, 15, 4, 56.0f);
+    addEnemy(lvl, EnemyKind::FROST_WRAITH, 74, 8, 64, 88);
+    addEnemy(lvl, EnemyKind::SNOWFLAKE_FLY, 82, 10, 74, 90);
 
-    addSnowBlock(lvl, 81, 10, 22, 14);
-    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 83, 9);
-    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 85, 9, 82, 88);
-    addChimney(lvl, 90, 7, 3);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 92, 6, 84, 100);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 97, 9, 93, 101);
-    addPickup(lvl, PickupKind::COCOA, 86, 9);
+    addIceBlock(lvl, 91, 15, 28, 9, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 93, 14);
+    addIceBlock(lvl, 99, 6, 14, 2, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 102, 8, 102, 102);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 109, 8, 109, 109);
+    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 104, 14, 98, 110);
+    addPopSpikes(lvl, 111, 14, 3);
+    addChimney(lvl, 115, 12, 3);
+    addPickup(lvl, PickupKind::COCOA, 97, 14);
 
-    addMovingPlatform(lvl, 106, 11, 116, 14, 4, 54.0f);
-    addEnemy(lvl, EnemyKind::SNOWFLAKE_FLY, 111, 8, 104, 118);
-    addIceBlock(lvl, 120, 15, 22, 9, true);
-    addEnemy(lvl, EnemyKind::TOY_BOT_BLUE, 123, 14, 120, 125);
-    addSpikes(lvl, 126, 14, 2);
-    addChimney(lvl, 134, 12, 3);
-    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 130, 14, 128, 133);
-    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 131, 9, 123, 139);
-    addPickup(lvl, PickupKind::STAR, 122, 13);
+    addCrumble(lvl, 122, 15, 4);
+    addCrumble(lvl, 129, 13, 4);
+    addCrumble(lvl, 136, 11, 4);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 130, 8, 120, 141);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 137, 9);
 
-    addSnowBlock(lvl, 145, 16, 40, 8);
-    addEnemy(lvl, EnemyKind::AMBUSH_IMP, 148, 15, 145, 151);
-    addDecor(lvl, DecorKind::TREE_DARK_PINE, 150, 13);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 153, 15, 153, 153);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 160, 15, 155, 166);
-    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 168, 15, 166, 170);
-    addChimney(lvl, 171, 13, 3);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 176, 15, 174, 182);
-    addPresentLine(lvl, 155, 13, 5, 2, 2);
+    addIceBlock(lvl, 143, 12, 20, 12, true);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 148, 11, 144, 152);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 156, 11, 153, 161);
+    addChimney(lvl, 159, 9, 3);
+
+    addIceBlock(lvl, 166, 16, 26, 8, false);
+    addDecor(lvl, DecorKind::TREE_FROST_PINE, 170, 14);
+    addEnemy(lvl, EnemyKind::FROST_WRAITH, 174, 10, 166, 184);
+    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 177, 15, 170, 184);
+    addPresentLine(lvl, 169, 14, 4, 2, 4);
+    addChimney(lvl, 185, 13, 3);
 
     lvl.startX = 2 * TILE_SIZE;
     lvl.startY = 16 * TILE_SIZE;
-    lvl.exitX = 180 * TILE_SIZE;
+    lvl.exitX = 188 * TILE_SIZE;
     lvl.exitY = 15 * TILE_SIZE;
     return lvl;
 }
@@ -791,7 +868,7 @@ LevelDef makeBossMech() {
     lvl.id = 7;
     lvl.worldName = "WORLD 2: ALPINE VILLAGE";
     lvl.levelName = "2-5 FROSTBOT TITAN";
-    lvl.subtitle = "Mid-Boss! Watch the pop-up spikes & Titan laser!";
+    lvl.subtitle = "Ground Juggernaut! Vault his rocket rushes!";
     lvl.biome = BiomeId::VILLAGE;
     lvl.mode = LevelMode::BOSS;
     lvl.bgm = BgmId::VILLAGE;
@@ -800,29 +877,27 @@ LevelDef makeBossMech() {
     addSnowBlock(lvl, 0, 14, 30, 3);
     addSnowBlock(lvl, 0, 0, 1, 14);
     addSnowBlock(lvl, 29, 0, 1, 14);
-    addPopSpikes(lvl, 13, 13, 4);
 
-    addSnowBridge(lvl, 4, 10, 6);
-    addSnowBridge(lvl, 20, 10, 6);
-    addSnowBridge(lvl, 12, 7, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 6, 11, 6, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 23, 11, 23, 23);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 6, 9, 4, 9);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 23, 9, 20, 25);
+    addSnowBlock(lvl, 2, 11, 5, 3);
+    addSnowBlock(lvl, 23, 11, 5, 3);
+    addSnowBridge(lvl, 10, 6, 10);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 15, 7, 15, 15);
+    addEnemy(lvl, EnemyKind::ELF_GUNNER, 14, 5, 11, 18);
 
-    addSpring(lvl, 2, 13);
-    addSpring(lvl, 27, 13);
+    addSpring(lvl, 14, 13);
+    addSpring(lvl, 15, 13);
 
-    addDecor(lvl, DecorKind::TREE_SNOW_PINE, 9, 12);
-    addDecor(lvl, DecorKind::LAMP_POST, 19, 12);
-    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 6);
+    addDecor(lvl, DecorKind::TREE_SNOW_PINE, 8, 12);
+    addDecor(lvl, DecorKind::LAMP_POST, 20, 12);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 5);
+    addPickup(lvl, PickupKind::STAR, 4, 9);
 
-    addEnemy(lvl, EnemyKind::BOSS_MECH, 22, 12, 3, 25);
+    addEnemy(lvl, EnemyKind::BOSS_MECH, 20, 12, 3, 25);
 
-    lvl.startX = 4 * TILE_SIZE;
-    lvl.startY = 13 * TILE_SIZE;
+    lvl.startX = 3 * TILE_SIZE;
+    lvl.startY = 10 * TILE_SIZE;
     lvl.exitX = 26 * TILE_SIZE;
-    lvl.exitY = 13 * TILE_SIZE;
+    lvl.exitY = 10 * TILE_SIZE;
     return lvl;
 }
 
@@ -1378,7 +1453,7 @@ LevelDef makeLevel10() {
     lvl.id = 15;
     lvl.worldName = "WORLD 4: NORTH POLE WORKSHOP";
     lvl.levelName = "4-4 FROST SHOWDOWN";
-    lvl.subtitle = "Battle Emperor Blizzard amidst traps & minions!";
+    lvl.subtitle = "Outwit the teleporting Emperor on workshop conveyors!";
     lvl.biome = BiomeId::WORKSHOP;
     lvl.mode = LevelMode::BOSS;
     lvl.bgm = BgmId::WORKSHOP;
@@ -1387,26 +1462,25 @@ LevelDef makeLevel10() {
     addWorkshopBlock(lvl, 0, 14, 30, 3, VIS_FACTORY_STONE, VIS_FACTORY_METAL);
     addWorkshopBlock(lvl, 0, 0, 1, 14, VIS_FACTORY_RIVET, VIS_FACTORY_RIVET);
     addWorkshopBlock(lvl, 29, 0, 1, 14, VIS_FACTORY_RIVET, VIS_FACTORY_RIVET);
-    addPopSpikes(lvl, 12, 13, 6);
+    addConveyor(lvl, 3, 14, 7, true);
+    addConveyor(lvl, 20, 14, 7, false);
 
-    addGirderBridge(lvl, 3, 10, 6);
-    addGirderBridge(lvl, 21, 10, 6);
-    addGirderBridge(lvl, 12, 7, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 6, 11, 6, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 23, 11, 23, 23);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 6, 9, 3, 8);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 23, 9, 21, 26);
+    addGirderBridge(lvl, 8, 11, 6);
+    addGirderBridge(lvl, 16, 9, 6);
+    addGirderBridge(lvl, 2, 6, 5);
+    addGirderBridge(lvl, 23, 6, 5);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 18, 8, 16, 21);
     addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 15, 4, 8, 22);
 
-    addSpring(lvl, 2, 13);
-    addSpring(lvl, 27, 13);
+    addSpring(lvl, 1, 13);
+    addSpring(lvl, 28, 13);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 11, 10);
 
-    addDecor(lvl, DecorKind::TREE_XMAS_SMALL, 9, 13);
-    addDecor(lvl, DecorKind::TREE_XMAS_SMALL, 20, 13);
-    addLightsRow(lvl, 4, 9, 4);
-    addLightsRow(lvl, 22, 9, 4);
+    addDecor(lvl, DecorKind::TREE_XMAS_SMALL, 12, 13);
+    addDecor(lvl, DecorKind::TREE_XMAS_SMALL, 17, 13);
+    addLightsRow(lvl, 10, 10, 4);
 
-    addEnemy(lvl, EnemyKind::BOSS_BLIZZARD, 15, 5, 4, 25);
+    addEnemy(lvl, EnemyKind::BOSS_BLIZZARD, 15, 4, 4, 25);
 
     lvl.startX = 4 * TILE_SIZE;
     lvl.startY = 13 * TILE_SIZE;
@@ -1577,85 +1651,85 @@ LevelDef makeSleighMeteor() {
     lvl.id = 18;
     lvl.worldName = "WORLD 5: STARLIGHT MINES";
     lvl.levelName = "5-3 METEOR SLEIGH";
-    lvl.subtitle = "High-speed mine canyon! Weave saws & ghosts!";
-    lvl.biome = BiomeId::CITADEL;
+    lvl.subtitle = "Deep mine tunnels & clown bomb shafts! [] Shoot";
+    lvl.biome = BiomeId::WORKSHOP;
     lvl.mode = LevelMode::SLEIGH;
     lvl.bgm = BgmId::ROOFTOPS;
     lvl.scrollSpeed = 180.0f;
     initEmpty(lvl, 295, 17);
     lvl.sleighLengthPx = 286 * TILE_SIZE;
 
-    addCitadelBlock(lvl, 0, 14, 295, 3, true);
+    addWorkshopBlock(lvl, 0, 14, 295, 3, VIS_FACTORY_STONE, VIS_FACTORY_METAL);
 
-    addCitadelBlock(lvl, 28, 0, 14, 5, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 31, 5, 31, 31);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 38, 5, 38, 38);
-    addSpikes(lvl, 32, 13, 5);
+    addWorkshopBlock(lvl, 26, 0, 26, 5, VIS_FACTORY_RIVET, VIS_FACTORY_METAL);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 32, 5, 32, 32);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 44, 5, 44, 44);
+    addFireHazard(lvl, 34, 13, 10);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 39, 9, 28, 50);
 
-    addCitadelBlock(lvl, 56, 8, 12, 6, false);
-    addPopSpikes(lvl, 58, 7, 8);
+    addWorkshopBlock(lvl, 64, 9, 14, 5, VIS_FACTORY_CRATE, VIS_FACTORY_RIVET);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 71, 8, 65, 76);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 70, 5);
 
-    addCitadelBlock(lvl, 84, 0, 16, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 88, 6, 88, 88);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 95, 6, 95, 95);
-    addFireHazard(lvl, 86, 13, 6);
+    addWorkshopBlock(lvl, 92, 0, 22, 6, VIS_FACTORY_GREEN, VIS_FACTORY_METAL);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 96, 6, 96, 96);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 106, 6, 106, 106);
+    addConveyor(lvl, 95, 14, 14, false);
+    addSpikes(lvl, 96, 13, 6);
+    addPickup(lvl, PickupKind::STAR, 102, 9);
 
-    addCitadelBlock(lvl, 114, 10, 12, 4, false);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 120, 9, 115, 124);
-    addPickup(lvl, PickupKind::TRIPLE_SHOT, 120, 5);
+    addGirderBridge(lvl, 124, 7, 14);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 130, 8, 130, 130);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 131, 6, 125, 136);
+    addFireHazard(lvl, 124, 13, 6);
 
-    addCitadelBlock(lvl, 140, 6, 14, 2, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 144, 8, 144, 144);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 151, 8, 151, 151);
-    addPickup(lvl, PickupKind::STAR, 147, 4);
+    addWorkshopBlock(lvl, 152, 0, 16, 4, VIS_FACTORY_RIVET, VIS_FACTORY_METAL);
+    addWorkshopBlock(lvl, 152, 10, 16, 4, VIS_FACTORY_CRATE, VIS_FACTORY_RIVET);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 158, 4, 158, 158);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 164, 4, 164, 164);
+    addPickup(lvl, PickupKind::COCOA, 160, 7);
 
-    addCitadelBlock(lvl, 170, 0, 14, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 174, 6, 174, 174);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 180, 6, 180, 180);
-    addSpikes(lvl, 172, 13, 6);
+    addWorkshopBlock(lvl, 184, 7, 14, 7, VIS_FACTORY_STONE, VIS_FACTORY_METAL);
+    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 190, 6, 185, 196);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 190, 3);
 
-    addCitadelBlock(lvl, 198, 9, 12, 5, false);
-    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 204, 8, 199, 208);
-    addPickup(lvl, PickupKind::COCOA, 204, 5);
+    addWorkshopBlock(lvl, 214, 0, 24, 6, VIS_FACTORY_RIVET, VIS_FACTORY_METAL);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 220, 6, 220, 220);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 232, 6, 232, 232);
+    addSpikes(lvl, 218, 13, 8);
+    addPickup(lvl, PickupKind::STAR, 226, 9);
 
-    addCitadelBlock(lvl, 224, 0, 16, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 228, 6, 228, 228);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 236, 6, 236, 236);
-    addFireHazard(lvl, 226, 13, 6);
+    addWorkshopBlock(lvl, 250, 9, 12, 5, VIS_FACTORY_CRATE, VIS_FACTORY_RIVET);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 256, 8, 251, 260);
 
-    addCitadelBlock(lvl, 254, 8, 12, 6, false);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 260, 7, 255, 264);
-    addPickup(lvl, PickupKind::STAR, 270, 5);
-
-    int chimXs[] = {22, 48, 76, 106, 134, 162, 190, 218, 246, 272};
+    int chimXs[] = {20, 56, 84, 118, 144, 174, 204, 242, 268, 278};
     for (int cx : chimXs) {
         addChimney(lvl, cx, 11, 3);
     }
 
-    addEnemy(lvl, EnemyKind::FLAME_JET, 45, 13, 45, 45);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 103, 13, 103, 103);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 167, 13, 167, 167);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 221, 13, 221, 221);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 52, 5, 46, 55);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 130, 6, 126, 138);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 193, 6, 186, 197);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 250, 5, 242, 253);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 72, 6, 68, 76);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 156, 9, 151, 161);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 214, 6, 210, 218);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 247, 7, 243, 252);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 60, 13, 60, 60);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 114, 13, 114, 114);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 178, 13, 178, 178);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 264, 13, 264, 264);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 88, 6, 80, 91);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 142, 6, 138, 150);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 206, 5, 200, 212);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 58, 7, 54, 62);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 146, 5, 140, 150);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 202, 7, 198, 208);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 244, 6, 240, 248);
 
-    int flyXs[] = {18, 26, 35, 43, 60, 70, 80, 91, 100, 118, 128, 146, 158, 176, 184, 195, 212, 232, 240, 268, 278};
-    int flyYs[] = {6, 8, 9, 6, 4, 5, 8, 9, 8, 4, 6, 10, 5, 9, 7, 4, 6, 9, 8, 4, 6};
-    for (int i = 0; i < 21; ++i) {
-        EnemyKind k = (i % 4 == 0) ? EnemyKind::SPOOKY_GHOST :
+    int flyXs[] = {17, 23, 40, 60, 82, 98, 110, 122, 136, 148, 162, 172, 180, 200, 224, 236, 246, 266, 276, 282};
+    int flyYs[] = {6, 8, 8, 4, 5, 9, 9, 5, 10, 6, 7, 5, 8, 4, 9, 9, 6, 5, 6, 5};
+    for (int i = 0; i < 20; ++i) {
+        EnemyKind k = (i % 5 == 0) ? EnemyKind::ICE_MAGE :
                       ((i % 4 == 1) ? EnemyKind::FROST_WRAITH :
-                      ((i % 4 == 2) ? EnemyKind::SNOWFLAKE_FLY : EnemyKind::NIGHT_BIRD));
+                      ((i % 4 == 2) ? EnemyKind::SPOOKY_GHOST : EnemyKind::NIGHT_BIRD));
         addEnemy(lvl, k, flyXs[i], flyYs[i], flyXs[i] - 4, flyXs[i] + 4);
     }
 
-    for (int x = 16; x < 268; x += 26) {
-        addPresentLine(lvl, x, 5 + ((x / 26) % 2) * 3, 3, 2, x);
+    for (int x = 16; x < 268; x += 24) {
+        addAirPresentLine(lvl, x, 6 + ((x / 24) % 2) * 2, 3, 2, x);
     }
 
     lvl.startX = 5 * TILE_SIZE;
@@ -1670,7 +1744,7 @@ LevelDef makeBossKrampus() {
     lvl.id = 19;
     lvl.worldName = "WORLD 5: STARLIGHT MINES";
     lvl.levelName = "5-4 CLOCKWORK KRAMPUS";
-    lvl.subtitle = "Avoid flame jets, pop spikes & Krampus's barrage!";
+    lvl.subtitle = "Ride the mine shuttle & dodge Krampus's coal bombs!";
     lvl.biome = BiomeId::WORKSHOP;
     lvl.mode = LevelMode::BOSS;
     lvl.bgm = BgmId::FINALE;
@@ -1679,22 +1753,26 @@ LevelDef makeBossKrampus() {
     addWorkshopBlock(lvl, 0, 14, 30, 3, VIS_FACTORY_STONE, VIS_FACTORY_METAL);
     addWorkshopBlock(lvl, 0, 0, 1, 14, VIS_FACTORY_RIVET, VIS_FACTORY_RIVET);
     addWorkshopBlock(lvl, 29, 0, 1, 14, VIS_FACTORY_RIVET, VIS_FACTORY_RIVET);
-    addPopSpikes(lvl, 12, 13, 6);
+    addWorkshopBlock(lvl, 2, 0, 5, 2, VIS_FACTORY_METAL, VIS_FACTORY_METAL);
+    addWorkshopBlock(lvl, 23, 0, 5, 2, VIS_FACTORY_METAL, VIS_FACTORY_METAL);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 4, 2, 4, 4);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 25, 2, 25, 25);
 
-    addGirderBridge(lvl, 3, 10, 6);
-    addGirderBridge(lvl, 21, 10, 6);
-    addGirderBridge(lvl, 12, 7, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 6, 11, 6, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 23, 11, 23, 23);
+    addGirderBridge(lvl, 2, 8, 5);
+    addGirderBridge(lvl, 23, 8, 5);
+    addMovingPlatform(lvl, 9, 10, 17, 10, 4, 56.0f);
+
     addEnemy(lvl, EnemyKind::FLAME_JET, 8, 13, 8, 8);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 11, 13, 11, 11);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 18, 13, 18, 18);
     addEnemy(lvl, EnemyKind::FLAME_JET, 21, 13, 21, 21);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 5, 9, 3, 8);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 24, 9, 21, 26);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 15, 7, 10, 20);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 4, 7, 2, 6);
 
-    addSpring(lvl, 2, 13);
-    addSpring(lvl, 27, 13);
-    addLightsRow(lvl, 11, 6, 8);
-    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 6);
+    addSpring(lvl, 1, 13);
+    addSpring(lvl, 28, 13);
+    addLightsRow(lvl, 11, 5, 8);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 8);
 
     addEnemy(lvl, EnemyKind::BOSS_MECH, 21, 11, 3, 25);
 
@@ -1789,74 +1867,65 @@ LevelDef makeLevel16() {
     lvl.id = 21;
     lvl.worldName = "WORLD 6: POLAR CITADEL";
     lvl.levelName = "6-2 SKYWARD SPIRE II";
-    lvl.subtitle = "Ascend the Haunted Spire amidst heavy gales!";
+    lvl.subtitle = "Twin-shaft Citadel climb! Branch, loot & ascend!";
     lvl.biome = BiomeId::CITADEL;
     lvl.mode = LevelMode::PLATFORM;
     lvl.bgm = BgmId::VILLAGE;
-    initEmpty(lvl, 120, 46);
+    initEmpty(lvl, 136, 46);
 
-    addCitadelBlock(lvl, 0, 42, 38, 4, false);
-    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 12, 41, 6, 18);
-    addPopSpikes(lvl, 19, 41, 2);
-    addChimney(lvl, 23, 39, 3);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 28, 41, 26, 33);
-    addSpring(lvl, 35, 41);
-    addPresentLine(lvl, 9, 40, 3, 2, 0);
+    addCitadelBlock(lvl, 0, 42, 46, 4, false);
+    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 10, 41, 6, 16);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 21, 41, 17, 25);
+    addChimney(lvl, 28, 39, 3);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 36, 41, 31, 42);
+    addPresentLine(lvl, 8, 40, 4, 2, 0);
 
-    addCitadelBlock(lvl, 38, 35, 32, 3, true);
-    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 44, 34, 39, 49);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 51, 34, 51, 51);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 57, 34, 53, 63);
-    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 54, 30, 40, 65);
-    addSpring(lvl, 66, 34);
-    addPresentLine(lvl, 43, 33, 3, 2, 2);
+    addMovingPlatform(lvl, 48, 41, 48, 31, 4, 52.0f);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 49, 35, 42, 57);
 
-    addCitadelBlock(lvl, 66, 28, 36, 3, true);
-    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 68, 27);
-    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 75, 27, 70, 81);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 83, 25, 75, 92);
-    addEnemy(lvl, EnemyKind::AMBUSH_IMP, 88, 27, 83, 93);
-    addChimney(lvl, 96, 25, 3);
-    addSpring(lvl, 99, 27);
+    addCitadelBlock(lvl, 54, 31, 34, 3, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 56, 30);
+    addPopSpikes(lvl, 62, 30, 3);
+    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 70, 30, 66, 76);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 80, 30, 77, 85);
+    addChimney(lvl, 84, 28, 3);
+    addSpring(lvl, 56, 30);
 
-    addCitadelBlock(lvl, 62, 21, 30, 3, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 70, 24, 70, 70);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 79, 24, 79, 79);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 75, 20, 64, 88);
-    addCrumble(lvl, 52, 21, 5);
-    addCitadelBlock(lvl, 24, 21, 25, 3, true);
-    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 34, 20, 28, 41);
-    addPopSpikes(lvl, 42, 20, 2);
-    addPickup(lvl, PickupKind::COCOA, 45, 20);
-    addChimney(lvl, 26, 18, 3);
-    addEnemy(lvl, EnemyKind::FROST_WRAITH, 53, 19, 45, 61);
-    addSpring(lvl, 25, 20);
+    addCitadelBlock(lvl, 12, 24, 38, 3, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 20, 27, 20, 20);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 32, 27, 32, 32);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 26, 20, 16, 44);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 36, 23, 28, 46);
+    addPresentLine(lvl, 18, 22, 4, 2, 2);
+    addPickup(lvl, PickupKind::STAR, 14, 22);
+    addSpring(lvl, 15, 23);
 
-    addCitadelBlock(lvl, 29, 15, 30, 3, false);
-    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 31, 14);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 35, 18, 35, 35);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 44, 18, 44, 44);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 38, 14, 38, 38);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 42, 14, 42, 42);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 50, 14, 44, 56);
-    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 46, 10, 32, 57);
-    addPresentLine(lvl, 35, 13, 4, 2, 4);
-    addMovingPlatform(lvl, 61, 15, 69, 10, 4, 52.0f);
+    addCitadelBlock(lvl, 20, 17, 30, 3, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 22, 16);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 27, 16, 27, 27);
+    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 34, 16, 29, 41);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 43, 16, 43, 43);
+    addChimney(lvl, 46, 14, 3);
 
-    addCitadelBlock(lvl, 73, 10, 40, 4, false);
-    addChimney(lvl, 78, 7, 3);
-    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 84, 9, 81, 89);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 92, 7, 84, 102);
-    addEnemy(lvl, EnemyKind::JACK_TOY, 94, 9, 90, 99);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 103, 9, 100, 108);
-    addEnemy(lvl, EnemyKind::FROST_WRAITH, 96, 5, 82, 108);
-    addPickup(lvl, PickupKind::STAR, 87, 7);
-    addPresentLine(lvl, 92, 8, 4, 2, 1);
+    addCrumble(lvl, 54, 16, 4);
+    addCrumble(lvl, 62, 14, 4);
+    addCrumble(lvl, 70, 12, 4);
+    addEnemy(lvl, EnemyKind::FROST_WRAITH, 62, 9, 52, 76);
+    addPickup(lvl, PickupKind::COCOA, 63, 12);
+
+    addCitadelBlock(lvl, 78, 11, 50, 4, false);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 84, 10, 80, 90);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 95, 8, 86, 106);
+    addPopSpikes(lvl, 94, 10, 3);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 102, 10, 98, 108);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 112, 6, 100, 122);
+    addChimney(lvl, 115, 8, 3);
+    addPresentLine(lvl, 86, 9, 5, 2, 3);
 
     lvl.startX = 3 * TILE_SIZE;
     lvl.startY = 41 * TILE_SIZE;
-    lvl.exitX = 109 * TILE_SIZE;
-    lvl.exitY = 9 * TILE_SIZE;
+    lvl.exitX = 123 * TILE_SIZE;
+    lvl.exitY = 10 * TILE_SIZE;
     return lvl;
 }
 
@@ -1865,7 +1934,7 @@ LevelDef makeSleighWarpStorm() {
     lvl.id = 22;
     lvl.worldName = "WORLD 6: POLAR CITADEL";
     lvl.levelName = "6-3 WARP STORM SLEIGH";
-    lvl.subtitle = "Peak Storm Trial! Dodge every saw, jet & ghost!";
+    lvl.subtitle = "Citadel Fortress Gates! Pick high or low portals!";
     lvl.biome = BiomeId::CITADEL;
     lvl.mode = LevelMode::SLEIGH;
     lvl.bgm = BgmId::WORKSHOP;
@@ -1875,76 +1944,78 @@ LevelDef makeSleighWarpStorm() {
 
     addCitadelBlock(lvl, 0, 14, 310, 3, true);
 
-    addCitadelBlock(lvl, 28, 0, 14, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 32, 6, 32, 32);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 38, 6, 38, 38);
-    addSpikes(lvl, 32, 13, 6);
+    addCitadelBlock(lvl, 24, 0, 10, 4, false);
+    addCitadelBlock(lvl, 24, 9, 10, 5, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 28, 4, 28, 28);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 39, 6);
 
-    addCitadelBlock(lvl, 56, 8, 12, 6, false);
-    addPopSpikes(lvl, 58, 7, 8);
+    addCitadelBridge(lvl, 48, 8, 14);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 54, 7, 49, 60);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 52, 9, 52, 52);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 58, 9, 58, 58);
 
-    addCitadelBlock(lvl, 84, 0, 14, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 88, 6, 88, 88);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 94, 6, 94, 94);
-    addFireHazard(lvl, 86, 13, 6);
+    addCitadelBlock(lvl, 76, 5, 14, 4, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 80, 9, 80, 80);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 86, 9, 86, 86);
+    addSpikes(lvl, 78, 13, 8);
+    addPickup(lvl, PickupKind::STAR, 82, 3);
 
-    addCitadelBlock(lvl, 112, 10, 12, 4, false);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 118, 9, 113, 122);
-    addPickup(lvl, PickupKind::TRIPLE_SHOT, 118, 5);
+    addCitadelBlock(lvl, 106, 0, 14, 5, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 110, 5, 110, 110);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 116, 5, 116, 116);
+    addFireHazard(lvl, 108, 13, 10);
 
-    addCitadelBlock(lvl, 138, 6, 16, 2, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 142, 8, 142, 142);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 150, 8, 150, 150);
-    addPickup(lvl, PickupKind::STAR, 146, 4);
+    addCitadelBlock(lvl, 136, 9, 14, 5, false);
+    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 142, 8, 137, 148);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 142, 4);
 
-    addCitadelBlock(lvl, 168, 0, 14, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 172, 6, 172, 172);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 178, 6, 178, 178);
-    addSpikes(lvl, 170, 13, 6);
+    addCitadelBlock(lvl, 166, 0, 10, 4, false);
+    addCitadelBlock(lvl, 166, 10, 10, 4, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 170, 4, 170, 170);
+    addPickup(lvl, PickupKind::STAR, 182, 7);
 
-    addCitadelBlock(lvl, 196, 8, 12, 6, false);
-    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 202, 7, 197, 206);
-    addPickup(lvl, PickupKind::COCOA, 202, 4);
+    addCitadelBlock(lvl, 198, 4, 16, 3, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 202, 7, 202, 202);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 210, 7, 210, 210);
+    addSpikes(lvl, 200, 13, 8);
 
-    addCitadelBlock(lvl, 224, 0, 16, 6, false);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 228, 6, 228, 228);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 236, 6, 236, 236);
-    addFireHazard(lvl, 226, 13, 6);
+    addCitadelBlock(lvl, 232, 9, 16, 5, false);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 240, 8, 233, 246);
+    addPickup(lvl, PickupKind::COCOA, 240, 4);
 
-    addCitadelBlock(lvl, 254, 9, 12, 5, false);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 260, 8, 255, 264);
-    addPickup(lvl, PickupKind::STAR, 276, 5);
+    addCitadelBlock(lvl, 264, 0, 14, 5, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 270, 5, 270, 270);
+    addFireHazard(lvl, 266, 13, 8);
 
-    int chimXs[] = {22, 48, 76, 104, 132, 160, 188, 216, 246, 274};
+    int chimXs[] = {18, 42, 70, 98, 128, 158, 190, 224, 256, 284};
     for (int cx : chimXs) {
         addChimney(lvl, cx, 11, 3);
     }
 
     addEnemy(lvl, EnemyKind::FLAME_JET, 45, 13, 45, 45);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 100, 13, 100, 100);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 164, 13, 164, 164);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 220, 13, 220, 220);
-    addEnemy(lvl, EnemyKind::FLAME_JET, 282, 13, 282, 282);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 52, 5, 46, 55);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 128, 6, 124, 136);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 192, 6, 184, 195);
-    addEnemy(lvl, EnemyKind::SPIN_SAW, 249, 5, 242, 253);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 72, 6, 68, 76);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 156, 9, 152, 161);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 212, 6, 208, 216);
-    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 270, 7, 266, 274);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 102, 13, 102, 102);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 162, 13, 162, 162);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 228, 13, 228, 228);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 66, 6, 62, 74);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 124, 7, 120, 134);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 186, 6, 178, 196);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 252, 6, 248, 262);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 92, 8, 90, 96);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 152, 7, 148, 156);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 218, 8, 214, 222);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 280, 7, 276, 284);
 
-    int flyXs[] = {18, 25, 34, 42, 60, 69, 80, 91, 98, 116, 126, 146, 156, 174, 184, 194, 210, 232, 242, 268, 280, 290};
-    int flyYs[] = {6, 8, 9, 6, 4, 5, 8, 9, 8, 4, 6, 10, 5, 9, 7, 4, 6, 9, 8, 4, 6, 5};
-    for (int i = 0; i < 22; ++i) {
-        EnemyKind k = (i % 4 == 0) ? EnemyKind::SPOOKY_GHOST :
-                      ((i % 4 == 1) ? EnemyKind::FROST_WRAITH :
-                      ((i % 4 == 2) ? EnemyKind::SNOWFLAKE_FLY : EnemyKind::NIGHT_BIRD));
+    int flyXs[] = {16, 38, 66, 94, 124, 132, 154, 180, 194, 220, 250, 262, 280, 290};
+    int flyYs[] = {6, 6, 9, 4, 8, 5, 5, 9, 6, 5, 8, 4, 6, 5};
+    for (int i = 0; i < 14; ++i) {
+        EnemyKind k = (i % 4 == 0) ? EnemyKind::ICE_MAGE :
+                      ((i % 4 == 1) ? EnemyKind::SPOOKY_GHOST :
+                      ((i % 4 == 2) ? EnemyKind::FROST_WRAITH : EnemyKind::NIGHT_BIRD));
         addEnemy(lvl, k, flyXs[i], flyYs[i], flyXs[i] - 4, flyXs[i] + 4);
     }
 
-    for (int x = 16; x < 284; x += 26) {
-        addPresentLine(lvl, x, 5 + ((x / 26) % 2) * 3, 3, 2, x);
+    for (int x = 14; x < 288; x += 28) {
+        addAirPresentLine(lvl, x, 6, 3, 2, x);
     }
 
     lvl.startX = 5 * TILE_SIZE;
@@ -1954,12 +2025,12 @@ LevelDef makeSleighWarpStorm() {
     return lvl;
 }
 
-LevelDef makeBossOverlord() {
+LevelDef makeBossCitadel() {
     LevelDef lvl;
     lvl.id = 23;
     lvl.worldName = "WORLD 6: POLAR CITADEL";
-    lvl.levelName = "6-4 CROWN OF WINTER";
-    lvl.subtitle = "Final Battle! Defeat Polar Overlord & save Christmas!";
+    lvl.levelName = "6-4 CITADEL SHOWDOWN";
+    lvl.subtitle = "Arch Blizzard's Spire! Brave winds & dual saws!";
     lvl.biome = BiomeId::CITADEL;
     lvl.mode = LevelMode::BOSS;
     lvl.bgm = BgmId::FINALE;
@@ -1968,25 +2039,627 @@ LevelDef makeBossOverlord() {
     addCitadelBlock(lvl, 0, 14, 30, 3, false);
     addCitadelBlock(lvl, 0, 0, 1, 14, false);
     addCitadelBlock(lvl, 29, 0, 1, 14, false);
-    addPopSpikes(lvl, 12, 13, 6);
 
-    addCitadelBridge(lvl, 3, 10, 6);
-    addCitadelBridge(lvl, 21, 10, 6);
-    addCitadelBridge(lvl, 12, 7, 6);
-    addEnemy(lvl, EnemyKind::ICICLE_DROP, 6, 11, 6, 6);
+    addCitadelBlock(lvl, 5, 10, 3, 4, false);
+    addCitadelBlock(lvl, 22, 10, 3, 4, false);
+    addCitadelBridge(lvl, 10, 5, 10);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 15, 6, 15, 15);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 14, 13, 14, 14);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 15, 13, 15, 15);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 3, 13, 2, 4);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 26, 13, 25, 27);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 15, 3, 10, 19);
+
+    addSpring(lvl, 8, 13);
+    addSpring(lvl, 21, 13);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 4);
+
+    addEnemy(lvl, EnemyKind::BOSS_BLIZZARD, 20, 6, 3, 25);
+
+    lvl.startX = 2 * TILE_SIZE;
+    lvl.startY = 13 * TILE_SIZE;
+    lvl.exitX = 27 * TILE_SIZE;
+    lvl.exitY = 13 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeLevel17() {
+    LevelDef lvl;
+    lvl.id = 24;
+    lvl.worldName = "WORLD 7: WINTER WONDERLAND";
+    lvl.levelName = "7-1 FROSTED COTTAGES";
+    lvl.subtitle = "Dash past snowbound houses, lanterns & haunting ghosts!";
+    lvl.biome = BiomeId::WONDERLAND;
+    lvl.mode = LevelMode::PLATFORM;
+    lvl.bgm = BgmId::VILLAGE;
+    initEmpty(lvl, 225, 22);
+
+    addWonderBlock(lvl, 0, 15, 28, 7, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, false);
+    addDecor(lvl, DecorKind::WONDER_SIGN, 5, 14);
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 9, 13);
+    addDecor(lvl, DecorKind::WONDER_FENCE, 12, 14);
+    addDecor(lvl, DecorKind::WONDER_SNOWMAN, 18, 14);
+    addPresentLine(lvl, 7, 13, 4, 2, 0);
+    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 14, 14, 10, 21);
+    addChimney(lvl, 22, 12, 3);
+    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 25, 14, 24, 27);
+
+    addWonderBridge(lvl, 30, 14, 7);
+    addPresentLine(lvl, 31, 12, 3, 2, 2);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 34, 9, 28, 41);
+
+    addWonderBlock(lvl, 39, 14, 26, 8, VIS_WONDER_BRICK_TOP, VIS_WONDER_BRICK_MID, false);
+    addDecor(lvl, DecorKind::WONDER_LIGHTS, 42, 11);
+    addDecor(lvl, DecorKind::WONDER_CRATE, 41, 13);
+    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 46, 13, 42, 52);
+    addPopSpikes(lvl, 53, 13, 3);
+    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 58, 13, 56, 63);
+    addSpring(lvl, 62, 13);
+    addWonderBridge(lvl, 50, 9, 9);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 54, 8);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 52, 10, 52, 52);
+
+    addWonderBlock(lvl, 68, 11, 24, 11, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, true);
+    addDecor(lvl, DecorKind::WONDER_STOCKING, 70, 10);
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 75, 9);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 72, 10);
+    addEnemy(lvl, EnemyKind::ELF_GUNNER, 79, 10, 74, 84);
+    addChimney(lvl, 86, 8, 3);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 89, 10, 88, 91);
+
+    addMovingPlatform(lvl, 95, 12, 108, 10, 4, 58.0f);
+    addEnemy(lvl, EnemyKind::FROST_WRAITH, 102, 7, 94, 112);
+    addPresentArc(lvl, 98, 9, 4, 2);
+
+    addWonderBlock(lvl, 112, 13, 30, 9, VIS_WONDER_BRICK_TOP, VIS_WONDER_BRICK_MID, false);
+    addDecor(lvl, DecorKind::WONDER_SNOWMAN, 115, 12);
+    addDecor(lvl, DecorKind::WONDER_FENCE, 121, 12);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 118, 12, 118, 118);
+    addEnemy(lvl, EnemyKind::JACK_TOY, 125, 12, 120, 131);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 132, 9, 122, 140);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 134, 12);
+    addChimney(lvl, 137, 10, 3);
+    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 135, 12, 133, 136);
+
+    addCrumble(lvl, 145, 13, 4);
+    addCrumble(lvl, 152, 12, 4);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 149, 8, 142, 158);
+    addPickup(lvl, PickupKind::STAR, 153, 9);
+
+    addWonderBlock(lvl, 159, 14, 30, 8, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 161, 13);
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 164, 12);
+    addDecor(lvl, DecorKind::WONDER_LIGHTS, 170, 11);
+    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 168, 13, 163, 173);
+    addPopSpikes(lvl, 174, 13, 3);
+    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 180, 13, 177, 185);
+    addPickup(lvl, PickupKind::COCOA, 186, 13);
+
+    addWonderBlock(lvl, 192, 13, 33, 9, VIS_WONDER_BRICK_TOP, VIS_WONDER_BRICK_MID, false);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 195, 12, 195, 195);
+    addEnemy(lvl, EnemyKind::ELF_GUNNER, 200, 12, 197, 205);
+    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 208, 12, 204, 212);
+    addChimney(lvl, 213, 10, 3);
+    addPresentLine(lvl, 201, 10, 5, 2, 3);
+    addDecor(lvl, DecorKind::WONDER_SNOWMAN, 218, 12);
+
+    lvl.startX = 3 * TILE_SIZE;
+    lvl.startY = 14 * TILE_SIZE;
+    lvl.exitX = 220 * TILE_SIZE;
+    lvl.exitY = 12 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeLevel18() {
+    LevelDef lvl;
+    lvl.id = 25;
+    lvl.worldName = "WORLD 7: WINTER WONDERLAND";
+    lvl.levelName = "7-2 CRYSTAL & CLOCKWORK";
+    lvl.subtitle = "Master slick crystal glaciers & enchanted conveyor gears!";
+    lvl.biome = BiomeId::WONDERLAND;
+    lvl.mode = LevelMode::PLATFORM;
+    lvl.bgm = BgmId::WORKSHOP;
+    initEmpty(lvl, 235, 24);
+
+    addWonderBlock(lvl, 0, 16, 24, 8, VIS_WONDER_ICE_TOP, VIS_WONDER_ICE_CRACK, true);
+    addDecor(lvl, DecorKind::WONDER_SIGN, 4, 15);
+    addPresentLine(lvl, 7, 14, 4, 2, 0);
+    addEnemy(lvl, EnemyKind::PENGUIN_SLIDE, 13, 15, 7, 21);
+    addChimney(lvl, 21, 13, 3);
+
+    addWonderConveyor(lvl, 26, 15, 12, false);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 32, 13, 27, 36);
+    addPresentLine(lvl, 28, 13, 4, 2, 2);
+
+    addWonderBlock(lvl, 40, 15, 28, 9, VIS_WONDER_GEAR_TOP, VIS_WONDER_GEAR_MID, false);
+    addDecor(lvl, DecorKind::WONDER_CRATE, 42, 14);
+    addDecor(lvl, DecorKind::WONDER_STOCKING, 45, 14);
+    addEnemy(lvl, EnemyKind::AMBUSH_IMP, 48, 14, 43, 53);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 54, 14, 54, 54);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 58, 14, 58, 58);
+    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 62, 14, 59, 66);
+    addSpring(lvl, 66, 14);
+
+    addWonderBridge(lvl, 70, 10, 10);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 75, 6, 68, 82);
+    addPickup(lvl, PickupKind::STAR, 74, 8);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 72, 11, 72, 72);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 77, 11, 77, 77);
+
+    addWonderBlock(lvl, 83, 13, 26, 11, VIS_WONDER_ICE_TOP, VIS_WONDER_ICE_CRACK, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 85, 12);
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 88, 11);
+    addEnemy(lvl, EnemyKind::FROST_ZOMBIE, 92, 12, 87, 96);
+    addSpikes(lvl, 97, 12, 3);
+    addEnemy(lvl, EnemyKind::NAUGHTY_KID, 103, 12, 100, 107);
+    addChimney(lvl, 106, 10, 3);
+
+    addMovingPlatform(lvl, 112, 13, 126, 10, 4, 66.0f);
+    addEnemy(lvl, EnemyKind::NIGHT_BIRD, 119, 8, 111, 128);
+
+    addWonderBlock(lvl, 130, 12, 32, 12, VIS_WONDER_GEAR_TOP, VIS_WONDER_GEAR_MID, false);
+    addWonderConveyor(lvl, 134, 11, 10, true);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 139, 10, 135, 143);
+    addPopSpikes(lvl, 146, 11, 3);
+    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 152, 11, 149, 157);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 158, 11);
+    addChimney(lvl, 159, 9, 3);
+
+    addCrumble(lvl, 165, 12, 4);
+    addCrumble(lvl, 172, 14, 4);
+    addEnemy(lvl, EnemyKind::FROST_WRAITH, 168, 8, 163, 178);
+    addPickup(lvl, PickupKind::COCOA, 173, 12);
+
+    addWonderBlock(lvl, 179, 15, 24, 9, VIS_WONDER_ICE_TOP, VIS_WONDER_ICE_CRACK, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 181, 14);
+    addDecor(lvl, DecorKind::WONDER_SNOWMAN, 184, 14);
+    addEnemy(lvl, EnemyKind::ELF_GUNNER, 188, 14, 184, 193);
+    addEnemy(lvl, EnemyKind::JACK_TOY, 196, 14, 194, 201);
+    addPresentLine(lvl, 185, 12, 4, 2, 4);
+
+    addWonderBlock(lvl, 206, 13, 29, 11, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, false);
+    addDecor(lvl, DecorKind::WONDER_LIGHTS, 209, 10);
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 214, 11);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 211, 12, 211, 211);
+    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 218, 12, 214, 224);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 222, 8, 210, 229);
+    addChimney(lvl, 226, 10, 3);
+    addPresentLine(lvl, 213, 10, 4, 2, 1);
+
+    lvl.startX = 3 * TILE_SIZE;
+    lvl.startY = 15 * TILE_SIZE;
+    lvl.exitX = 230 * TILE_SIZE;
+    lvl.exitY = 12 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeSleighAurora() {
+    LevelDef lvl;
+    lvl.id = 26;
+    lvl.worldName = "WORLD 7: WINTER WONDERLAND";
+    lvl.levelName = "7-3 AURORA EXPRESS";
+    lvl.subtitle = "Soar across suspended village bridges & ghost skies!";
+    lvl.biome = BiomeId::WONDERLAND;
+    lvl.mode = LevelMode::SLEIGH;
+    lvl.bgm = BgmId::WORKSHOP;
+    lvl.scrollSpeed = 212.0f;
+    lvl.sleighLengthPx = 315 * TILE_SIZE;
+    initEmpty(lvl, 315, 17);
+
+    addWonderBlock(lvl, 0, 14, 315, 3, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, false);
+
+    addWonderBridge(lvl, 26, 7, 14);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 32, 6, 27, 38);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 31, 8, 31, 31);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 36, 8, 36, 36);
+    addDecor(lvl, DecorKind::WONDER_LIGHTS, 28, 8);
+
+    addWonderBlock(lvl, 58, 9, 14, 5, VIS_WONDER_BRICK_TOP, VIS_WONDER_BRICK_MID, false);
+    addChimney(lvl, 64, 6, 3);
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 60, 7);
+
+    addWonderBlock(lvl, 88, 0, 18, 5, VIS_WONDER_ICE_TOP, VIS_WONDER_ICE_CRACK, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 92, 5, 92, 92);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 102, 5, 102, 102);
+    addFireHazard(lvl, 92, 13, 8);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 97, 8);
+
+    addWonderBridge(lvl, 122, 6, 16);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 130, 5, 123, 136);
+    addPickup(lvl, PickupKind::STAR, 130, 10);
+
+    addWonderBlock(lvl, 152, 8, 12, 6, VIS_WONDER_GEAR_TOP, VIS_WONDER_GEAR_MID, false);
+    addPopSpikes(lvl, 154, 7, 8);
+    addDecor(lvl, DecorKind::WONDER_FENCE, 155, 7);
+
+    addWonderBlock(lvl, 182, 0, 18, 6, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 186, 6, 186, 186);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 195, 6, 195, 195);
+    addSpikes(lvl, 186, 13, 8);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 190, 9);
+
+    addWonderBridge(lvl, 214, 9, 16);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 222, 8, 215, 228);
+    addPickup(lvl, PickupKind::COCOA, 222, 4);
+
+    addWonderBlock(lvl, 246, 0, 14, 5, VIS_WONDER_ICE_TOP, VIS_WONDER_ICE_CRACK, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 250, 5, 250, 250);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 256, 5, 256, 256);
+    addFireHazard(lvl, 248, 13, 8);
+    addPickup(lvl, PickupKind::STAR, 272, 6);
+
+    int chimXs[] = {20, 48, 78, 114, 144, 174, 206, 238, 266, 286};
+    for (int cx : chimXs) {
+        addChimney(lvl, cx, 11, 3);
+    }
+
+    addEnemy(lvl, EnemyKind::FLAME_JET, 52, 13, 52, 52);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 118, 13, 118, 118);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 170, 13, 170, 170);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 234, 13, 234, 234);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 78, 5, 73, 86);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 144, 6, 139, 150);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 206, 7, 201, 212);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 264, 6, 260, 270);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 62, 8, 59, 63);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 112, 8, 108, 116);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 178, 7, 173, 181);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 242, 7, 238, 245);
+
+    int flyXs[] = {18, 42, 74, 108, 139, 168, 202, 232, 262, 278, 290};
+    int flyYs[] = {5, 6, 4, 8, 8, 5, 7, 5, 8, 5, 6};
+    for (int i = 0; i < 11; ++i) {
+        EnemyKind k = (i % 4 == 0) ? EnemyKind::ICE_MAGE :
+                      ((i % 4 == 1) ? EnemyKind::SPOOKY_GHOST :
+                      ((i % 4 == 2) ? EnemyKind::FROST_WRAITH : EnemyKind::SNOWFLAKE_FLY));
+        addEnemy(lvl, k, flyXs[i], flyYs[i], flyXs[i] - 4, flyXs[i] + 4);
+    }
+
+    for (int x = 16; x < 288; x += 28) {
+        addAirPresentLine(lvl, x, 5 + ((x / 28) % 2) * 4, 3, 2, x);
+    }
+
+    lvl.startX = 5 * TILE_SIZE;
+    lvl.startY = 6 * TILE_SIZE;
+    lvl.exitX = 300 * TILE_SIZE;
+    lvl.exitY = 6 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeBossWonderland() {
+    LevelDef lvl;
+    lvl.id = 27;
+    lvl.worldName = "WORLD 7: WINTER WONDERLAND";
+    lvl.levelName = "7-4 FROST EMPRESS";
+    lvl.subtitle = "Wonderland Terrace! Dodge ice spikes & goblins!";
+    lvl.biome = BiomeId::WONDERLAND;
+    lvl.mode = LevelMode::BOSS;
+    lvl.bgm = BgmId::FINALE;
+    initEmpty(lvl, 30, 17);
+
+    addWonderBlock(lvl, 0, 14, 30, 3, VIS_WONDER_COBBLE_TOP, VIS_WONDER_COBBLE_MID, false);
+    addWonderBlock(lvl, 0, 0, 1, 14, VIS_WONDER_BRICK_MID, VIS_WONDER_BRICK_MID, false);
+    addWonderBlock(lvl, 29, 0, 1, 14, VIS_WONDER_BRICK_MID, VIS_WONDER_BRICK_MID, false);
+
+    addWonderBlock(lvl, 6, 11, 7, 3, VIS_WONDER_BRICK_TOP, VIS_WONDER_BRICK_MID, false);
+    addWonderBlock(lvl, 19, 9, 8, 2, VIS_WONDER_GEAR_TOP, VIS_WONDER_GEAR_MID, false);
+    addWonderBridge(lvl, 3, 6, 6);
+    addPopSpikes(lvl, 14, 13, 5);
     addEnemy(lvl, EnemyKind::ICICLE_DROP, 23, 11, 23, 23);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 9, 10, 6, 12);
+
+    addDecor(lvl, DecorKind::WONDER_LANTERN, 1, 12);
+    addDecor(lvl, DecorKind::WONDER_SNOWMAN, 13, 13);
+    addDecor(lvl, DecorKind::WONDER_LIGHTS, 19, 8);
+
+    addSpring(lvl, 4, 13);
+    addSpring(lvl, 17, 13);
+    addPickup(lvl, PickupKind::STAR, 5, 5);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 22, 8);
+
+    addEnemy(lvl, EnemyKind::BOSS_BLIZZARD, 20, 5, 3, 25);
+
+    lvl.startX = 2 * TILE_SIZE;
+    lvl.startY = 13 * TILE_SIZE;
+    lvl.exitX = 26 * TILE_SIZE;
+    lvl.exitY = 13 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeLevel19() {
+    LevelDef lvl;
+    lvl.id = 28;
+    lvl.worldName = "WORLD 8: OBSIDIAN BASTION";
+    lvl.levelName = "8-1 OBSIDIAN CAVERNS";
+    lvl.subtitle = "Starlight veins, ore conveyors & snow goblins!";
+    lvl.biome = BiomeId::OBSIDIAN;
+    lvl.mode = LevelMode::PLATFORM;
+    lvl.bgm = BgmId::WORKSHOP;
+    initEmpty(lvl, 225, 24);
+
+    addObsBlock(lvl, 0, 17, 28, 7, VIS_OBS_ROCK_TOP, VIS_OBS_ROCK_MID, false);
+    addDecor(lvl, DecorKind::OBS_CRYSTAL, 4, 16);
+    addDecor(lvl, DecorKind::OBS_CRATES, 7, 15);
+    addDecor(lvl, DecorKind::OBS_LANTERN, 12, 15);
+    addPresentLine(lvl, 8, 14, 4, 2, 0);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 16, 16, 10, 21);
+    addChimney(lvl, 23, 14, 3);
+
+    addObsBridge(lvl, 30, 14, 8);
+    addObsConveyor(lvl, 40, 15, 12, false);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 46, 14, 41, 50);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 44, 9, 32, 54);
+    addPresentLine(lvl, 41, 13, 4, 2, 2);
+
+    addObsBlock(lvl, 55, 13, 26, 11, VIS_OBS_GOLD_TOP, VIS_OBS_GOLD_MID, false);
+    addObsBlock(lvl, 62, 5, 14, 2, VIS_OBS_ROCK_MID, VIS_OBS_ROCK_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 66, 7, 66, 66);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 72, 7, 72, 72);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 68, 12, 60, 76);
+    addObsSpikes(lvl, 57, 12, 3);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 69, 4);
+    addSpring(lvl, 78, 12);
+
+    addMovingPlatform(lvl, 84, 12, 96, 10, 4, 62.0f);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 90, 7, 82, 99);
+
+    addObsBlock(lvl, 99, 12, 28, 12, VIS_OBS_ROCK_TOP, VIS_OBS_ROCK_MID, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 101, 11);
+    addDecor(lvl, DecorKind::OBS_GATE, 101, 11);
+    addDecor(lvl, DecorKind::OBS_LADDER, 106, 10);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 110, 11, 110, 110);
+    addEnemy(lvl, EnemyKind::EMBER_WHEEL, 116, 11, 112, 121);
+    addChimney(lvl, 122, 9, 3);
+    addPickup(lvl, PickupKind::COCOA, 119, 11);
+
+    addCrumble(lvl, 130, 13, 4);
+    addCrumble(lvl, 137, 15, 4);
+    addCrumble(lvl, 144, 13, 4);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 138, 9, 128, 149);
+    addPickup(lvl, PickupKind::STAR, 138, 13);
+
+    addObsBlock(lvl, 151, 14, 30, 10, VIS_OBS_GOLD_TOP, VIS_OBS_GOLD_MID, false);
+    addDecor(lvl, DecorKind::OBS_CRYSTAL, 154, 13);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 160, 13, 155, 166);
+    addPopSpikes(lvl, 168, 13, 3);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 174, 13, 171, 179);
+    addChimney(lvl, 177, 11, 3);
+
+    addObsBlock(lvl, 184, 15, 41, 9, VIS_OBS_ROCK_TOP, VIS_OBS_ROCK_MID, false);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 186, 14);
+    addObsConveyor(lvl, 192, 15, 10, true);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 197, 14, 192, 202);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 200, 11, 189, 210);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 208, 9, 196, 218);
+    addChimney(lvl, 212, 12, 3);
+    addPresentLine(lvl, 194, 12, 5, 2, 3);
+
+    lvl.startX = 3 * TILE_SIZE;
+    lvl.startY = 16 * TILE_SIZE;
+    lvl.exitX = 220 * TILE_SIZE;
+    lvl.exitY = 14 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeLevel20() {
+    LevelDef lvl;
+    lvl.id = 29;
+    lvl.worldName = "WORLD 8: OBSIDIAN BASTION";
+    lvl.levelName = "8-2 BASTION BATTLEMENTS";
+    lvl.subtitle = "Storm the frosted ramparts & commandos!";
+    lvl.biome = BiomeId::OBSIDIAN;
+    lvl.mode = LevelMode::PLATFORM;
+    lvl.bgm = BgmId::VILLAGE;
+    initEmpty(lvl, 232, 26);
+
+    addObsBlock(lvl, 0, 19, 30, 7, VIS_OBS_BRICK_TOP, VIS_OBS_BRICK_MID, false);
+    addDecor(lvl, DecorKind::OBS_BATTLEMENT, 4, 18);
+    addDecor(lvl, DecorKind::OBS_GATE, 2, 18);
+    addDecor(lvl, DecorKind::OBS_LANTERN, 12, 17);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 16, 18, 10, 22);
+    addChimney(lvl, 24, 16, 3);
+    addPresentLine(lvl, 8, 17, 4, 2, 0);
+
+    addMovingPlatform(lvl, 33, 18, 33, 11, 4, 58.0f);
+    addObsBlock(lvl, 38, 12, 26, 14, VIS_OBS_BRICK_TOP, VIS_OBS_BRICK_MID, false);
+    addDecor(lvl, DecorKind::OBS_CHAIN, 44, 6);
+    addDecor(lvl, DecorKind::OBS_BATTLEMENT, 48, 11);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 45, 11, 45, 45);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 52, 7, 40, 62);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 56, 11, 50, 61);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 59, 10);
+
+    addObsBridge(lvl, 67, 11, 10);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 70, 12, 70, 70);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 73, 12, 73, 73);
+    addPresentLine(lvl, 68, 9, 4, 2, 2);
+
+    addObsBlock(lvl, 80, 14, 30, 12, VIS_OBS_RUNE, VIS_OBS_BRICK_MID, true);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 82, 13);
+    addObsSpikes(lvl, 88, 13, 3);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 95, 13, 91, 100);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 104, 13, 101, 108);
+    addChimney(lvl, 106, 11, 3);
+    addSpring(lvl, 108, 13);
+
+    addObsBlock(lvl, 113, 8, 22, 18, VIS_OBS_SCAFFOLD, VIS_OBS_BRICK_MID, false);
+    addDecor(lvl, DecorKind::OBS_CRATES, 116, 6);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 123, 5, 114, 133);
+    addEnemy(lvl, EnemyKind::FROST_WRAITH, 124, 4, 112, 135);
+    addPickup(lvl, PickupKind::STAR, 126, 6);
+
+    addCrumble(lvl, 138, 10, 4);
+    addCrumble(lvl, 145, 13, 4);
+    addCrumble(lvl, 152, 15, 4);
+    addEnemy(lvl, EnemyKind::SPOOKY_GHOST, 146, 8, 136, 157);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 146, 11);
+
+    addObsBlock(lvl, 158, 16, 34, 10, VIS_OBS_BRICK_TOP, VIS_OBS_BRICK_MID, false);
+    addPickup(lvl, PickupKind::WREATH_CHECKPOINT, 160, 15);
+    addDecor(lvl, DecorKind::OBS_LANTERN, 166, 14);
+    addObsConveyor(lvl, 169, 16, 10, true);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 174, 15, 169, 179);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 181, 15, 181, 181);
+    addChimney(lvl, 186, 13, 3);
+    addPickup(lvl, PickupKind::COCOA, 184, 15);
+
+    addObsBlock(lvl, 195, 14, 37, 12, VIS_OBS_GOLD_TOP, VIS_OBS_ROCK_MID, false);
+    addDecor(lvl, DecorKind::OBS_GATE, 224, 13);
+    addDecor(lvl, DecorKind::OBS_CRYSTAL, 200, 13);
+    addEnemy(lvl, EnemyKind::ICE_MAGE, 206, 9, 196, 220);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 209, 13, 202, 217);
+    addPopSpikes(lvl, 218, 13, 3);
+    addPresentLine(lvl, 202, 11, 5, 2, 1);
+
+    lvl.startX = 3 * TILE_SIZE;
+    lvl.startY = 18 * TILE_SIZE;
+    lvl.exitX = 226 * TILE_SIZE;
+    lvl.exitY = 13 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeSleighObsidian() {
+    LevelDef lvl;
+    lvl.id = 30;
+    lvl.worldName = "WORLD 8: OBSIDIAN BASTION";
+    lvl.levelName = "8-3 OBSIDIAN SLEIGH";
+    lvl.subtitle = "Final Sleigh Run through Bastion & Chasm!";
+    lvl.biome = BiomeId::OBSIDIAN;
+    lvl.mode = LevelMode::SLEIGH;
+    lvl.bgm = BgmId::FINALE;
+    lvl.scrollSpeed = 222.0f;
+    lvl.sleighLengthPx = 325 * TILE_SIZE;
+    initEmpty(lvl, 325, 17);
+
+    addObsBlock(lvl, 0, 14, 325, 3, VIS_OBS_BRICK_TOP, VIS_OBS_BRICK_MID, false);
+    addDecor(lvl, DecorKind::OBS_BATTLEMENT, 8, 13);
+
+    addObsBlock(lvl, 26, 0, 14, 5, VIS_OBS_RUNE, VIS_OBS_BRICK_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 30, 5, 30, 30);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 36, 5, 36, 36);
+    addObsSpikes(lvl, 28, 13, 8);
+
+    addObsBridge(lvl, 56, 7, 14);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 63, 6, 57, 68);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 60, 8, 60, 60);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 62, 4);
+
+    addObsBlock(lvl, 86, 0, 18, 6, VIS_OBS_ROCK_TOP, VIS_OBS_ROCK_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 90, 6, 90, 90);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 99, 6, 99, 99);
+    addFireHazard(lvl, 90, 13, 8);
+    addPickup(lvl, PickupKind::STAR, 95, 9);
+
+    addObsBlock(lvl, 118, 9, 14, 5, VIS_OBS_GOLD_TOP, VIS_OBS_GOLD_MID, false);
+    addEnemy(lvl, EnemyKind::SNOW_GOBLIN, 124, 8, 119, 130);
+    addDecor(lvl, DecorKind::OBS_CRYSTAL, 120, 8);
+
+    addObsBlock(lvl, 148, 0, 12, 4, VIS_OBS_BRICK_MID, VIS_OBS_BRICK_MID, false);
+    addObsBlock(lvl, 148, 10, 12, 4, VIS_OBS_BRICK_TOP, VIS_OBS_BRICK_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 152, 4, 152, 152);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 157, 4, 157, 157);
+    addPickup(lvl, PickupKind::COCOA, 154, 7);
+
+    addObsBlock(lvl, 178, 7, 14, 7, VIS_OBS_RUNE, VIS_OBS_BRICK_MID, false);
+    addPopSpikes(lvl, 180, 6, 8);
+
+    addObsBlock(lvl, 208, 0, 18, 6, VIS_OBS_ROCK_TOP, VIS_OBS_ROCK_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 212, 6, 212, 212);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 222, 6, 222, 222);
+    addObsSpikes(lvl, 212, 13, 8);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 217, 9);
+
+    addObsBridge(lvl, 242, 8, 14);
+    addEnemy(lvl, EnemyKind::CLOWN_BOX, 249, 7, 243, 254);
+    addPickup(lvl, PickupKind::STAR, 266, 5);
+
+    addObsBlock(lvl, 274, 0, 14, 5, VIS_OBS_GOLD_TOP, VIS_OBS_GOLD_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 278, 5, 278, 278);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 284, 5, 284, 284);
+    addFireHazard(lvl, 276, 13, 8);
+
+    int chimXs[] = {20, 48, 78, 110, 140, 170, 200, 232, 264, 294};
+    for (int cx : chimXs) {
+        addChimney(lvl, cx, 11, 3);
+    }
+
+    addEnemy(lvl, EnemyKind::FLAME_JET, 45, 13, 45, 45);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 106, 13, 106, 106);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 166, 13, 166, 166);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 228, 13, 228, 228);
+    addEnemy(lvl, EnemyKind::FLAME_JET, 290, 13, 290, 290);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 52, 5, 47, 55);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 136, 6, 132, 146);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 198, 6, 192, 206);
+    addEnemy(lvl, EnemyKind::SPIN_SAW, 260, 5, 256, 270);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 74, 6, 70, 78);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 164, 7, 160, 168);
+    addEnemy(lvl, EnemyKind::BOMB_PRESENT, 236, 7, 232, 240);
+
+    int flyXs[] = {17, 42, 74, 104, 134, 164, 196, 236, 260, 290, 302};
+    int flyYs[] = {5, 6, 4, 8, 7, 5, 6, 7, 5, 6, 5};
+    for (int i = 0; i < 11; ++i) {
+        EnemyKind k = (i % 4 == 0) ? EnemyKind::ICE_MAGE :
+                      ((i % 4 == 1) ? EnemyKind::SPOOKY_GHOST :
+                      ((i % 4 == 2) ? EnemyKind::FROST_WRAITH : EnemyKind::NIGHT_BIRD));
+        addEnemy(lvl, k, flyXs[i], flyYs[i], flyXs[i] - 4, flyXs[i] + 4);
+    }
+
+    for (int x = 14; x < 296; x += 26) {
+        addAirPresentLine(lvl, x, 5 + ((x / 26) % 2) * 3, 3, 2, x);
+    }
+
+    lvl.startX = 5 * TILE_SIZE;
+    lvl.startY = 6 * TILE_SIZE;
+    lvl.exitX = 310 * TILE_SIZE;
+    lvl.exitY = 6 * TILE_SIZE;
+    return lvl;
+}
+
+LevelDef makeBossPolarOverlord() {
+    LevelDef lvl;
+    lvl.id = 31;
+    lvl.worldName = "WORLD 8: OBSIDIAN BASTION";
+    lvl.levelName = "8-4 CROWN OF WINTER";
+    lvl.subtitle = "Final Battle! Grab Starlight Stars & stop Polar Overlord!";
+    lvl.biome = BiomeId::OBSIDIAN;
+    lvl.mode = LevelMode::BOSS;
+    lvl.bgm = BgmId::FINALE;
+    initEmpty(lvl, 30, 17);
+
+    addObsBlock(lvl, 0, 14, 30, 3, VIS_OBS_BRICK_TOP, VIS_OBS_BRICK_MID, false);
+    addObsBlock(lvl, 0, 0, 1, 14, VIS_OBS_RUNE, VIS_OBS_BRICK_MID, false);
+    addObsBlock(lvl, 29, 0, 1, 14, VIS_OBS_RUNE, VIS_OBS_BRICK_MID, false);
+    addObsBlock(lvl, 2, 0, 5, 1, VIS_OBS_ROCK_MID, VIS_OBS_ROCK_MID, false);
+    addObsBlock(lvl, 23, 0, 5, 1, VIS_OBS_ROCK_MID, VIS_OBS_ROCK_MID, false);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 4, 1, 4, 4);
+    addEnemy(lvl, EnemyKind::ICICLE_DROP, 25, 1, 25, 25);
+
+    addObsBlock(lvl, 11, 12, 8, 2, VIS_OBS_RUNE, VIS_OBS_GOLD_MID, false);
+    addObsBridge(lvl, 2, 9, 5);
+    addObsBridge(lvl, 23, 9, 5);
+    addObsBridge(lvl, 12, 5, 6);
+
+    addDecor(lvl, DecorKind::OBS_GATE, 13, 11);
+    addDecor(lvl, DecorKind::OBS_LANTERN, 1, 12);
+    addDecor(lvl, DecorKind::OBS_LANTERN, 28, 12);
+    addDecor(lvl, DecorKind::OBS_CRYSTAL, 10, 13);
+    addDecor(lvl, DecorKind::OBS_CRYSTAL, 19, 13);
+
     addEnemy(lvl, EnemyKind::FLAME_JET, 8, 13, 8, 8);
     addEnemy(lvl, EnemyKind::FLAME_JET, 21, 13, 21, 21);
-    addEnemy(lvl, EnemyKind::ELF_GUNNER, 5, 9, 3, 8);
-    addEnemy(lvl, EnemyKind::CRAZY_DOLL, 24, 9, 21, 26);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 4, 8, 2, 6);
+    addEnemy(lvl, EnemyKind::ELF_COMMANDO, 25, 8, 23, 27);
 
-    addSpring(lvl, 2, 13);
-    addSpring(lvl, 27, 13);
-    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 6);
+    addSpring(lvl, 1, 13);
+    addSpring(lvl, 28, 13);
+    addPickup(lvl, PickupKind::STAR, 14, 4);
+    addPickup(lvl, PickupKind::MAGNET_BELL, 4, 8);
+    addPickup(lvl, PickupKind::TRIPLE_SHOT, 15, 11);
 
-    addEnemy(lvl, EnemyKind::BOSS_OVERLORD, 20, 6, 3, 25);
+    addEnemy(lvl, EnemyKind::BOSS_OVERLORD, 20, 5, 3, 25);
 
-    lvl.startX = 4 * TILE_SIZE;
+    lvl.startX = 3 * TILE_SIZE;
     lvl.startY = 13 * TILE_SIZE;
     lvl.exitX = 26 * TILE_SIZE;
     lvl.exitY = 13 * TILE_SIZE;
@@ -2020,7 +2693,15 @@ LevelDef buildLevel(int index) {
         case 20: return makeLevel15();
         case 21: return makeLevel16();
         case 22: return makeSleighWarpStorm();
-        case 23: return makeBossOverlord();
+        case 23: return makeBossCitadel();
+        case 24: return makeLevel17();
+        case 25: return makeLevel18();
+        case 26: return makeSleighAurora();
+        case 27: return makeBossWonderland();
+        case 28: return makeLevel19();
+        case 29: return makeLevel20();
+        case 30: return makeSleighObsidian();
+        case 31: return makeBossPolarOverlord();
         default: return makeLevel1();
     }
 }

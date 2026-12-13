@@ -64,6 +64,18 @@ bool AssetManager::loadAll(SDL_Renderer* renderer) {
     trapsMore = loadTex(renderer, "gfx/traps_more.png");
     tilesCitadel = loadTex(renderer, "gfx/tiles_citadel.png");
     bgCitadel = loadTex(renderer, "gfx/bg_citadel.png");
+    bossOverlord = loadTex(renderer, "gfx/boss_overlord.png");
+    tilesWonderland = loadTex(renderer, "gfx/tiles_wonderland.png");
+    bgWonderSky = loadTex(renderer, "gfx/bg_wonder_sky.png");
+    bgWonderHills = loadTex(renderer, "gfx/bg_wonder_hills.png");
+    bgWonderVillage = loadTex(renderer, "gfx/bg_wonder_village.png");
+    bgWonderTrees = loadTex(renderer, "gfx/bg_wonder_trees.png");
+    tilesObsidian = loadTex(renderer, "gfx/tiles_obsidian.png");
+    enemiesObsidian = loadTex(renderer, "gfx/enemies_obsidian.png");
+    bgObsSky = loadTex(renderer, "gfx/bg_obs_sky.png");
+    bgObsPeaks = loadTex(renderer, "gfx/bg_obs_peaks.png");
+    bgObsCitadel = loadTex(renderer, "gfx/bg_obs_citadel.png");
+    bgObsArch = loadTex(renderer, "gfx/bg_obs_arch.png");
     snowballTex = loadTex(renderer, "gfx/snowball.png");
     uiParchment = loadTex(renderer, "gfx/ui_parchment.png");
     parallaxSky = loadTex(renderer, "gfx/parallax_sky.png");
@@ -114,6 +126,8 @@ void AssetManager::unloadAll() {
         holidaySheet, extraHoliday, tilesBiomes, enemyPenguin,
         enemySnowflake, enemySnowman, enemiesExtra, powerupsExtra, toysHazards,
         santaCute, enemiesMore, enemiesNightmare, trapsMore, tilesCitadel, bgCitadel,
+        bossOverlord, tilesWonderland, bgWonderSky, bgWonderHills, bgWonderVillage, bgWonderTrees,
+        tilesObsidian, enemiesObsidian, bgObsSky, bgObsPeaks, bgObsCitadel, bgObsArch,
         snowballTex, uiParchment, parallaxSky, parallaxCity, parallaxHouses, bgMountains,
         bgStarrySnow, bgAurora
     };

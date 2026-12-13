@@ -1,22 +1,32 @@
-# Santa's Starlight Dash (v1.01)
+# Santa's Starlight Dash (v1.02)
 
 **Created by TheHeroGac**
 
 A festive 2D pixel-art action-platformer and sleigh-flight homebrew game built for **PlayStation Vita** (`SDL2` + `VitaSDK`).
 
 - **Title ID:** `SNTA00001`
-- **Version:** `01.01`
+- **Version:** `01.02`
 - **Target Resolution:** `480x272` integer-scaled crisply to PS Vita native `960x544`
 - **Save Data:** `ux0:data/SantaStarlightDash/save.dat`
 
 ---
 
-## What's New in v1.01
+## What's New in v1.02
 
-- **24 Stages Across 6 Worlds (3 Pages in Stage Select, 72 Total Stars):**
-  - Added **World 5: Starlight Mines (`5-1`..`5-4`)** and **World 6: Polar Citadel (`6-1`..`6-4`)** with new Midnight Obsidian Citadel tiles and Aurora Citadel backdrop.
-  - Added 2 new Sleigh gauntlets (**5-3 Meteor Sleigh** `180 px/s`, **6-3 Warp Storm Sleigh** `198 px/s`) and 2 new Boss encounters (**5-4 Clockwork Krampus** & **6-4 Polar Overlord**).
-- **Cuter Santa Claus Mascot:** High-craft animated Santa sprite sheet (`Idle`, `Run`, `Jump`, `Slide/Dash`, Dialogue Portrait, and HUD icon).
+- **32 Distinct Stages Across 8 Worlds (4 Full Pages in Stage Select, 96 Total Stars):**
+  - Added **World 8: Obsidian Bastion (`8-1`..`8-4`)** powered by the new **Starlight Obsidian Mines & Polar Citadel** 4-layer parallax backdrop, tileset, iron gates, rune walls, crystal spikes, and lanterns (`tiles_obsidian.png`).
+  - Completely redesigned formerly similar courses (**2-3 Glacier Run**, **5-3 Meteor Sleigh**, **6-2 Skyward Spire II**, **6-3 Warp Storm Sleigh**, **7-3 Aurora Express**) and **all 6 Arena Boss chambers** so every single stage plays and looks unique.
+  - Added **9 Sleigh Gauntlets** (culminating in **8-3 Obsidian Sleigh** `222 px/s`) and **7 Unique Boss AIs** (**2-5 Frostbot Titan** ground rocket-charge, **3-4 Blizzard Wyvern** aerial swoops, **4-4 Emperor Blizzard** blinking hailstorm mage, **5-4 Clockwork Krampus** bouncing bomb acrobat, **6-4 Arch Blizzard** figure-8 spiral cyclone, **7-4 Frost Empress** ice-spike bridge summoner, and **8-4 Polar Overlord** two-phase teleport-slam sovereign).
+- **4 New Animated Obsidian & Citadel Enemies (`enemies_obsidian.png`):**
+  - **Elf Commandos (`ELF_COMMANDO`):** Twin-bolt blaster elite patrol (`3 HP`).
+  - **Ice Mages (`ICE_MAGE`):** Hooded floating cryomancers firing aimed Ice Spears (`3 HP`).
+  - **Snow Goblins (`SNOW_GOBLIN`):** Snowbank ambushers that leap up hurling heavy snowballs (`2 HP`).
+  - **Clown Jack-Boxes (`CLOWN_BOX`):** Explosive gift boxes that spring into chaotic mechanical clowns and detonate (`2 HP`).
+- **Final Boss Starlight Powers, Seamless World 8 Landscape & GitHub Update Check in Options:**
+  - Automatically checks [GitHub Releases](https://github.com/theheroGAC/Santa-s-Starlight-Dash/releases/latest) in the background when PS Vita Wi-Fi is connected and alerts in-game only if a newer release is published (full version notes and live update check live inside **Options -> Version & Updates**).
+  - Replaced World 8 parallax layers with a seamless 4-layer pixel-art **Obsidian Bastion** landscape (`bg_obs_sky.png`, `bg_obs_peaks.png`, `bg_obs_citadel.png`, `bg_obs_arch.png`) free of horizon seams.
+  - **Santa Final Boss Powers (`8-4` & `7-4`):** Santa starts **8-4 Crown of Winter** with **Frost Shield (`x2`)**, **Bell Nova (`100%`)**, and **Hot Cocoa (`x2`)**; **Starlight Stars (`5.0s`)** supercharge Santa into **Star Overdrive** (rapid `0.13s` **3-way Golden Starlight Bolts** dealing `2 DMG` each and `3 DMG` contact/dash smashes), while **Overdrive Bells (`MAGNET_BELL`)** recharge **Bell Nova** (`6 DMG`) + **Frost Shield** in Boss arenas.
+  - Snapped all hanging stalactites (`ICICLE_DROP`) cleanly against ceilings and bridge undersides with zero air gap, and wrapped boss dialogue strictly inside the dialogue frame.
 - **New Horror-Toy & Nightmare Enemies:**
   - **Frost Zombies (`FROST_ZOMBIE`):** Undead frostbitten shamblers that lunge fast when Santa gets near (`2-3 HP`).
   - **Naughty Kids (`NAUGHTY_KID`):** Mischievous coal-tossing rascals that hop and hurl burning embers.
@@ -26,7 +36,7 @@ A festive 2D pixel-art action-platformer and sleigh-flight homebrew game built f
 - **More Dynamic Traps & Rising Difficulty:**
   - **Spinning Frost Saws (`SPIN_SAW`):** Indestructible gliding sawblades (stun temporarily with **Bell Nova**).
   - **Timed Flame Jets (`FLAME_JET`) & Pop-Up Floor Spikes (`TILE_POP_SPIKE`):** Rhythmic alternating fire geysers and floor spikes across stages and boss arenas.
-  - **Escalating Challenge:** Enemy patrol speeds, aggression, fire rates, active Blizzard Wind gusts (`World 4-6`), and enemy counts scale noticeably stage by stage (`invuln` & `Star` windows tightened), plus **12 Badges** in *Badges & Records*.
+  - **Escalating Challenge:** Enemy patrol speeds, aggression, fire rates, active Blizzard Wind gusts (`World 4-7`), and enemy counts scale noticeably stage by stage (`invuln` & `Star` windows tightened), plus **12 Badges** in *Badges & Records*.
 
 ---
 
@@ -66,7 +76,19 @@ A festive 2D pixel-art action-platformer and sleigh-flight homebrew game built f
   - `6-1 Frozen Ruins` *(Platform)* — Active blizzard wind gusts, crumbling ruins & zombie/doll/ghost swarms.
   - `6-2 Skyward Spire II` *(Platform)* — Massive 5-tier citadel ascent under wind gusts & trap gauntlets.
   - `6-3 Warp Storm Sleigh` *(Sleigh #7 — `198 px/s`)* — Peak storm sleigh trial leading to the citadel throne room.
-  - `6-4 Crown of Winter` *(True Final Boss)* — Ultimate battle against **Polar Overlord**, followed by the **Merry Christmas** finale.
+  - `6-4 Citadel Showdown` *(Boss)* — High-pressure clash against **Arch Blizzard** guarding the portal to World 7.
+
+### Page 4 — World 7 & World 8 (`v1.02`)
+- **World 7: Winter Wonderland**
+  - `7-1 Frosted Cottages` *(Platform)* — Cobble & brick village cottages, glowing lanterns, crumbling snow ledges, ghosts, dolls & zombies.
+  - `7-2 Crystal & Clockwork` *(Platform)* — Slick crystal glaciers combined with opposing clockwork conveyors, buzzsaws & flame jets.
+  - `7-3 Aurora Express` *(Sleigh #8 — `212 px/s`)* — Suspended wooden village bridges & snow goblins across aurora skies.
+  - `7-4 Frost Empress` *(Boss)* — Asymmetric Wonderland terrace against **Frost Empress** with ground ice spikes & Starlight Stars.
+- **World 8: Obsidian Bastion**
+  - `8-1 Obsidian Caverns` *(Platform)* — Crystal-veined dark caverns, ore conveyors, snow goblins, clown boxes & ice mages.
+  - `8-2 Bastion Battlements` *(Platform)* — Frosted citadel battlements, iron gatehouses, chains, commandos & multi-tier platforms.
+  - `8-3 Obsidian Sleigh` *(Sleigh #9 — `222 px/s`)* — High-speed final sleigh gauntlet weaving obsidian arches & chasm flames.
+  - `8-4 Crown of Winter` *(True Final Boss)* — Two-phase battle in Polar Overlord's Obsidian Sanctuary against **Polar Overlord** (`40 HP`) with respawning **Starlight Stars**, followed by the **Merry Christmas** finale.
 
 ---
 
@@ -110,7 +132,7 @@ A festive 2D pixel-art action-platformer and sleigh-flight homebrew game built f
 - **D-Pad / Left Stick:** Navigate options / stages
 - **Cross (`X`) / START:** Confirm / Play
 - **Circle (`O`):** Back / Cancel
-- **L / R (Stage Select):** Switch between World Pages (`1/3`, `2/3`, `3/3`)
+- **L / R (Stage Select):** Switch between World Pages (`1/4`, `2/4`, `3/4`, `4/4`)
 - **SELECT (Stage Select):** Toggle *Unlock All Stages* (Practice Mode)
 
 ---
@@ -118,7 +140,7 @@ A festive 2D pixel-art action-platformer and sleigh-flight homebrew game built f
 ## Installation (PS Vita)
 
 1. Copy `SantaStarlightDash.vpk` to your PS Vita memory card (for example `ux0:vpk/SantaStarlightDash.vpk`).
-2. Open **VitaShell**, select `SantaStarlightDash.vpk`, and press **Cross (`X`)** to install (upgrades existing `01.00` save files seamlessly to `01.01`).
+2. Open **VitaShell**, select `SantaStarlightDash.vpk`, and press **Cross (`X`)** to install (upgrades existing `01.00`/`01.01` save files seamlessly to `01.02`).
 3. Launch **Santa's Starlight Dash** from the LiveArea bubble.
 
 ---
@@ -133,7 +155,7 @@ cmake -G "MinGW Makefiles" -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain
 cmake --build . -j4
 ```
 
-Output package: `build/SantaStarlightDash.vpk` (`TITLE_ID`: `SNTA00001`, `VERSION`: `01.01`).
+Output package: `build/SantaStarlightDash.vpk` (`TITLE_ID`: `SNTA00001`, `VERSION`: `01.02`).
 
 ---
 
